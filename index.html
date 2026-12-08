@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mis Gastos</title>
+<meta name="description" content="Registro de gastos e ingresos personal, funciona sin conexión y sincroniza con Google Sheets.">
+<meta name="theme-color" content="#0A0A0A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mis Gastos">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/instrument-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-mode="g" data-sub="n" data-isub="f">
+<noscript>Activa JavaScript para usar Mis Gastos.</noscript>
+<nav class="tabs" aria-label="Vista"><div class="wrap" role="tablist">
+  <button role="tab" id="tabG" aria-selected="true" data-mode="g">Gastos</button>
+  <button role="tab" id="tabI" aria-selected="false" data-mode="i">Ingresos</button>
+  <button role="tab" id="tabV" aria-selected="false" data-mode="v">Visual</button>
+</div>
+<div class="sbar wrap" role="status" aria-live="polite"><span class="dot" id="sDot"></span><span id="sTxt">Cargando…</span><button class="sm" id="syncBtn">Sincronizar ahora</button></div></nav>
+<header class="band top"><div class="wrap">
+  <div class="row" style="justify-content:space-between"><h1 style="font-size:34px" id="hTitle">Gastos</h1><span class="eyebrow" id="mesLbl"></span></div>
+  <p class="eyebrow" style="margin:14px 0 0" id="bigLbl">Saldo disponible del mes</p>
+  <div class="big" id="saldo">Q —</div>
+  <div class="mass" aria-hidden="true"><i id="bar"></i></div>
+  <div class="kp"><div><span id="k1L">Ingreso</span><b id="kIng">—</b></div><div><span id="k2L">Salidas</span><b id="kGas">—</b></div><div><span id="k3L">% usado</span><b id="kPct">—</b></div></div>
+  <div id="conn">Cargando tus datos…</div>
+</div></header>
+
+<section class="band sub" id="isubSec" data-view="i"><div class="wrap" role="tablist" aria-label="Tipo de ingreso">
+  <button role="tab" id="subF" aria-selected="true">Ingresos fijos</button>
+  <button role="tab" id="subX" aria-selected="false">Ingresos extra</button>
+</div></section>
+<section class="band" id="askSec" data-view="g" hidden><div class="wrap"><div class="ask" id="askBox" role="alertdialog" aria-live="polite"></div></div></section>
+<section class="band sub" id="subSec" data-view="g"><div class="wrap" role="tablist" aria-label="Tipo de gasto">
+  <button role="tab" id="subN" aria-selected="true">Nuevo gasto</button>
+  <button role="tab" id="subR" aria-selected="false">Gastos recurrentes</button>
+</div></section>
+<section class="band" id="recSec" data-view="g"><div class="wrap">
+  <div class="row" style="justify-content:space-between"><h2>Gastos recurrentes</h2><span class="tot">Al mes: <b id="recTot">—</b></span></div>
+  <div class="row" style="justify-content:space-between;margin:-4px 0 12px"><span class="hint" style="margin:0" id="recUpd"></span><button class="sm" id="recReload">Actualizar</button></div>
+  <div class="pend" id="recPend" hidden></div>
+  <div class="cal" id="recCal"></div>
+  <div id="calDay"></div>
+  <div class="inc" id="recList"><p class="hint">Cargando…</p></div>
+  <div class="row" style="margin-top:12px"><button id="addRec">Agregar gasto recurrente</button></div>
+  <div id="addRecPanel"></div>
+  <details id="recHist" hidden><summary id="recHistSum">Terminados</summary><div class="inc" id="recHistList"></div></details>
+  <p id="recMsg" role="status"></p>
+  <p class="hint" data-rec-hint>Cuando llega el día de cobro aparece "Marcar como pagado" (funciona sin internet); si el día pasa sin marcarlo queda como "No pagado" y lo puedes corregir en el gasto. Agregar, editar o terminar recurrentes necesita conexión.</p>
+</div></section>
+
+
+<section class="band" id="formSec"><div class="wrap">
+  <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h2 id="fTitle" style="margin:0">Nuevo gasto</h2><button type="button" class="sm dtog" id="dTog" aria-expanded="false" aria-controls="dictBox">🎙 Escribir o dictar</button></div><span id="queue"></span><span class="edit-flag" id="editFlag">Editando</span></div>
+  <div class="dbox" id="dictBox" hidden>
+    <p class="dlab" id="dTitle">Escribe o dicta el gasto</p>
+    <textarea id="txt" placeholder="Ej.: ayer gasté 350 de luz por transferencia y 120 de gasolina en efectivo"></textarea>
+    <p id="partial" class="hint" hidden></p>
+    <div class="row" style="margin-top:10px">
+      <button class="mic" id="mic" hidden aria-label="Dictar">🎙</button>
+      <button class="pri" id="interp" style="flex:1">Llenar formulario</button>
+    </div>
+    <p class="hint" id="aiHint">Toca 🎙 o usa el micrófono del teclado. La app interpreta el texto y llena el formulario para que lo revises antes de guardar.</p>
+  </div>
+  <div style="height:12px"></div>
+  <p class="hint" data-view="i" style="margin:-4px 0 12px">Bonos, aguinaldo, bono 14, ventas o trabajos extra. Tu salario se maneja en el botón Ingresos fijos.</p>
+  <form id="f" class="grid" novalidate>
+    <label><span>Fecha</span><input type="date" id="fFecha" required></label>
+    <label><span>Monto (Q)</span><input id="fMonto" inputmode="decimal" placeholder="0.00" required></label>
+    <label><span class="lg">Categoría<button type="button" class="gear" data-ed="cat" aria-label="Editar categorías">⚙</button></span><select id="fCat" required></select></label>
+    <label><span class="lg">Subcategoría<button type="button" class="gear" data-ed="sub" aria-label="Editar subcategorías">⚙</button></span><select id="fSub"></select></label>
+    <label class="full"><span>Descripción</span><input id="fDesc" placeholder="Ej.: recibo de luz"></label>
+    <label><span class="lg"><span id="metL" style="display:inline;margin:0">Método de pago</span><button type="button" class="gear" data-ed="met" aria-label="Editar métodos de pago">⚙</button></span><select id="fMet"></select></label>
+    <label><span>Notas (opcional)</span><input id="fNot"></label>
+    <div class="full row"><button class="pri" id="save" type="submit" style="flex:1">Guardar</button><button type="button" id="clr">Limpiar</button></div>
+  </form>
+  <p id="msg" role="status"></p>
+</div></section>
+
+
+<section class="band" id="visSec" data-view="v"><div class="wrap" style="max-width:1100px">
+  <div class="vnav"><button id="vPrev" aria-label="Mes anterior">‹</button><h2 id="vMes">—</h2><button id="vNext" aria-label="Mes siguiente">›</button></div>
+  <p class="vhead" id="vHead">Cargando…</p>
+  <div class="vk"><div>Entró<b id="vIn">—</b></div><div>Salió<b id="vOut">—</b></div><div>Quedó<b id="vBal">—</b></div></div>
+  <div class="vfig"><svg id="sk" role="img" aria-label="Diagrama de flujo de ingresos y gastos del mes"></svg></div>
+  <p class="hint">El grosor de cada banda es proporcional al monto. Los recurrentes cuentan cuando ya están registrados.</p>
+  <table class="vtab" id="vTab"></table>
+</div></section>
+<section class="band" id="fijosSec" data-view="i"><div class="wrap">
+  <div class="row" style="justify-content:space-between"><h2>Ingresos fijos</h2><span class="tot">Este mes: <b id="fijoTot">—</b></span></div>
+  <div class="inc" id="incList"><p class="hint">Cargando…</p></div>
+  <div class="row" style="margin-top:12px"><button id="addInc">Agregar ingreso fijo</button></div>
+  <div id="addPanel"></div>
+  <details id="histBox" hidden><summary id="histSum">Historial</summary><div class="inc" id="incHistList"></div></details>
+  <p id="incMsg" role="status"></p>
+  <p class="hint">Un aumento no cambia los meses pasados: "Cambiar monto" cierra el monto anterior y empieza el nuevo desde el mes que elijas.</p>
+</div></section>
+
+<section class="band" id="listSec" style="padding-top:0"><div class="wrap">
+  <div class="row" style="justify-content:space-between"><h2 id="lTitle">Últimos gastos</h2><div class="row"><button id="openHist" class="sm">Historial</button><button id="reload" class="sm">Actualizar</button></div></div>
+  <p class="hint" style="margin:0 0 10px">Toca un movimiento para editarlo o borrarlo.</p>
+  <ul class="list" id="last"><li class="empty">Cargando…</li></ul>
+</div></section>
+<div id="hist" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden>
+  <div class="hh"><div class="wrap"><h2 id="histTitle">Historial de gastos</h2><button id="closeHist" class="sm">Cerrar</button></div></div>
+  <div class="band" style="padding-top:4px"><div class="wrap"><div class="hf"><label><span>Mes</span><select id="hMes"></select></label><label><span>Año</span><select id="hAnio"></select></label></div>
+  <div class="wchips" id="wChips" role="tablist" aria-label="Semanas"></div>
+  <div class="wnav"><button class="sm" id="wPrev">‹ Anterior</button><span id="wPos"></span><button class="sm" id="wNext">Siguiente ›</button></div>
+  <p class="hint" id="histSumm"></p><div id="histWeeks"></div></div></div>
+</div>
+<div id="ed" class="ovl" role="dialog" aria-modal="true" aria-labelledby="edTitle" hidden>
+  <div class="hh"><div class="wrap"><h2 id="edTitle">Editar lista</h2><button id="closeEd" class="sm">Cerrar</button></div></div>
+  <div class="band" style="padding-top:8px"><div class="wrap">
+    <div id="edPick"></div>
+    <p class="hint" id="edHint"></p>
+    <ul class="edl" id="edList"></ul>
+    <div id="edAdd"></div>
+    <p id="edMsg" role="status"></p>
+  </div></div>
+</div>
+<div id="setup" class="ovl" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
+  <div class="hh"><div class="wrap"><h2 id="setTitle">Conectar con tu hoja</h2><button id="closeSet" class="sm" hidden>Cerrar</button></div></div>
+  <div class="band" style="padding-top:12px"><div class="wrap">
+    <p class="hint" style="margin-top:0">Pega la URL de tu Apps Script (termina en <b>/exec</b>) y tu clave secreta. Se guardan solo en este teléfono.</p>
+    <form id="setForm" class="grid" novalidate>
+      <label class="full"><span>URL del Apps Script</span><input id="setUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label class="full"><span>Clave secreta</span><input id="setKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="MG-…"></label>
+      <div class="full row"><button class="pri" type="submit" id="setBtn" style="flex:1">Probar y guardar</button></div>
+    </form>
+    <p id="setMsg" role="status"></p>
+    <div id="setInfo" class="hint"></div>
+  </div></div>
+</div>
+<footer class="band" style="padding-top:0"><div class="wrap">
+  <div class="row"><button class="sm" id="openSet">Ajustes de conexión</button></div>
+  <p style="margin:10px 0 0">Mis Gastos · versión 1.0</p>
+</div></footer>
+<script src="js/db.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/voz.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
