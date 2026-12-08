@@ -57,7 +57,7 @@ function textoError(e) {
 }
 
 const Sync = (() => {
-  let corriendo = false, fallos = 0, timer = null, proximo = 0;
+  let corriendo = false, repetir = false, fallos = 0, timer = null, proximo = 0;
   const LOTE = 50;
   const listeners = [];
   const estado = { online: navigator.onLine, subiendo: false, ultimo: null, error: null, proximo: 0 };
@@ -69,35 +69,80 @@ const Sync = (() => {
     timer = setTimeout(() => ejecutar(false), ms);
   }
 
-  // Sube los pendientes (en lote y en orden) y luego descarga la copia nueva
+  const COMPLETA = 30 * 60000; // cada 30 min se descarga todo aunque no haya cambios (por si editaste la hoja a mano)
+
+  // Marca el resultado de un lote sin pisar lo que el usuario cambió mientras viajaba
+  async function marcar(lote, procesados, fallidos) {
+    const ok = new Set(procesados || []), mal = {};
+    (fallidos || []).forEach(f => { mal[f.id] = f.error; });
+    const actuales = {}; (await DB.cola()).forEach(o => { actuales[o.id] = o; });
+    const ahora = Date.now();
+    for (const o of lote) {
+      const cur = actuales[o.id];
+      if (!cur) continue;
+      if (cur.actualizadoEn !== o.actualizadoEn) { // cambió durante el envío: se queda pendiente con su versión nueva
+        if (ok.has(o.id) && cur.operacion === 'crear') { cur.operacion = 'editar'; await DB.put(cur); }
+        continue;
+      }
+      if (ok.has(o.id)) { cur.estado = 'enviado'; cur.error = null; }
+      else if (mal[o.id]) { cur.estado = 'error'; cur.error = textoError({ code: mal[o.id] }); cur.intentos = (cur.intentos || 0) + 1; }
+      else continue;
+      cur.actualizadoEn = ahora; o.actualizadoEn = ahora; await DB.put(cur);
+    }
+  }
+
+  // Servidor anterior (sin versiones): las ediciones y borrados van una por una
+  async function legado(o) {
+    try {
+      if (o.operacion === 'borrar') await API.post({ action: 'movBorrar', id: o.id });
+      else await API.post({ action: 'movEditar', id: o.id, data: o.data });
+    } catch (e) { if (e.code !== 'no_encontrado') throw e; }
+  }
+
+  async function guardarDatos(datos, rev) {
+    await DB.set('snapshot', Object.assign({}, datos, { rev: rev || null }));
+    await DB.set('ultimaCompleta', Date.now());
+  }
+
+  // Un solo viaje: sube los pendientes (en lote y en orden) y recibe los datos solo si cambiaron
   async function ejecutar(manual) {
-    if (corriendo) return;
+    if (corriendo) { repetir = true; return; }
     estado.online = navigator.onLine;
     if (!estado.online) { avisar(); return; }
     if (!API.conf) return;
-    corriendo = true; estado.subiendo = true; estado.error = null; avisar();
+    corriendo = true; repetir = false; estado.subiendo = true; estado.error = null; avisar();
     try {
+      const snap = await DB.get('snapshot');
+      const completa = (await DB.get('ultimaCompleta')) || 0;
+      const forzar = !!manual || !snap || !snap.rev || Date.now() - completa > COMPLETA;
       let cola = (await DB.cola()).filter(o => o.estado !== 'enviado');
-      while (cola.length) {
-        const lote = cola.slice(0, LOTE);
-        let r;
+      let v2 = !!(snap && snap.rev), r = null;
+      do {
+        const lote = cola.slice(0, LOTE), ultimo = cola.length <= LOTE;
+        const enviar = v2 ? lote : lote.filter(o => (o.operacion || 'crear') === 'crear');
         try {
-          r = await API.post({ action: 'sync', ops: lote.map(o => ({ id: o.id, operacion: o.operacion, data: o.data })) });
+          r = await API.post({ action: 'sync', ops: enviar.map(o => ({ id: o.id, operacion: o.operacion || 'crear', data: o.data })), rev: snap && snap.rev, leer: ultimo, forzar });
         } catch (e) {
-          const ahora = Date.now();
-          for (const o of lote) { o.estado = 'error'; o.error = textoError(e); o.intentos = (o.intentos || 0) + 1; o.actualizadoEn = ahora; await DB.put(o); }
+          if (e.code === 'red' || e.code === 'ocupado_reintenta' || e.code === 'servidor') {
+            const ahora = Date.now();
+            for (const o of lote) { const c = (await DB.cola()).find(x => x.id === o.id); if (c && c.actualizadoEn === o.actualizadoEn) { c.estado = 'error'; c.error = textoError(e); c.intentos = (c.intentos || 0) + 1; c.actualizadoEn = ahora; await DB.put(c); } }
+          }
           throw e;
         }
-        const ok = new Set(r.procesados || []), ahora = Date.now();
-        for (const o of lote) if (ok.has(o.id)) { o.estado = 'enviado'; o.error = null; o.actualizadoEn = ahora; await DB.put(o); }
+        if (!r.rev) { // script anterior: igual funciona, con más viajes
+          v2 = false;
+          const procesados = (r.procesados || []).slice();
+          for (const o of lote) if ((o.operacion || 'crear') !== 'crear') { await legado(o); procesados.push(o.id); }
+          await marcar(lote, procesados, []);
+        } else { v2 = true; await marcar(lote, r.procesados, r.fallidos); }
         cola = cola.slice(LOTE);
-      }
-      const snap = await API.snapshot();
-      await DB.set('snapshot', snap);
-      // lo ya confirmado por el servidor se muestra desde la copia nueva; si ya no está ahí es porque se borró
+      } while (cola.length);
+      if (r && r.datos) await guardarDatos(r.datos, r.rev);
+      else if (!r || !r.rev) { const s = await API.snapshot(); await guardarDatos(s, s.rev); }
+      // lo confirmado ya viene en la copia nueva (o ya estaba en la que tenemos)
       for (const o of await DB.cola()) if (o.estado === 'enviado') await DB.del(o.id);
       fallos = 0; estado.ultimo = Date.now(); await DB.set('ultimaSync', estado.ultimo);
-      clearTimeout(timer); estado.proximo = 0;
+      clearTimeout(timer); estado.proximo = 0; proximo = 0;
     } catch (e) {
       fallos++;
       estado.error = textoError(e);
@@ -106,25 +151,25 @@ const Sync = (() => {
       if (e.code !== 'clave_incorrecta' && e.code !== 'sin_config') programar(Math.min(300000, 5000 * Math.pow(2, fallos - 1)));
     } finally {
       corriendo = false; estado.subiendo = false; avisar();
+      // si hubo cambios mientras se sincronizaba, otro viaje corto
+      if (!estado.error && (repetir || (await DB.cola()).some(o => o.estado === 'pendiente'))) { repetir = false; setTimeout(() => ejecutar(false), 300); }
     }
   }
 
   window.addEventListener('online', () => { estado.online = true; fallos = 0; avisar(); ejecutar(false); });
   window.addEventListener('offline', () => { estado.online = false; avisar(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine) ejecutar(false); });
-  // revisión periódica mientras la app está abierta
-  setInterval(async () => {
-    if (!navigator.onLine || corriendo || document.visibilityState !== 'visible') return;
+  // al volver a la app: solo si hay pendientes o pasaron más de 5 minutos (sin revisiones cada minuto)
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !navigator.onLine || corriendo) return;
     if (proximo && Date.now() < proximo) return;
-    const pend = (await DB.cola()).filter(o => o.estado !== 'enviado').length;
-    const viejo = !estado.ultimo || Date.now() - estado.ultimo > 5 * 60000;
-    if (pend || viejo) ejecutar(false);
-  }, 60000);
+    const pend = (await DB.cola()).some(o => o.estado !== 'enviado');
+    if (pend || !estado.ultimo || Date.now() - estado.ultimo > 5 * 60000) ejecutar(false);
+  });
 
   return {
     estado,
     alCambiar(f) { listeners.push(f); },
-    ahora() { fallos = 0; return ejecutar(true); },
+    ahora(forzar) { fallos = 0; return ejecutar(!!forzar); },
     async cargarUltima() { estado.ultimo = (await DB.get('ultimaSync')) || null; }
   };
 })();

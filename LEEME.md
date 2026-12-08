@@ -20,10 +20,11 @@ App para tu teléfono (PWA) que registra gastos e ingresos, **funciona sin conex
 
 ## Cómo funciona
 
-- **Agregar gastos e ingresos extra** (y marcar recurrentes como pagados) funciona **sin internet**: se guarda primero en el teléfono con un `id` único y queda "por subir".
+- **Agregar, editar y borrar gastos e ingresos extra** (y marcar recurrentes como pagados o pendientes) funciona **sin internet** y se ve al instante: se guarda primero en el teléfono con un `id` único y queda "por subir". Si cambias el mismo movimiento varias veces, gana el cambio más reciente.
+- **Sincronización en un solo viaje:** la app sube lo pendiente y en la misma respuesta recibe los datos, pero solo si cambiaron (la hoja lleva un número de versión). Revisa al abrir, al volver el internet, al guardar y al regresar a la app después de 5 minutos; cada 30 minutos, o con "Sincronizar ahora", descarga todo por si editaste la hoja a mano.
 - Al volver el internet, la app sube los pendientes **sola**, en orden y en lote. También al abrir la app, con el botón **Sincronizar ahora** y cada minuto mientras está abierta. Si falla, reintenta con espera creciente (5 s, 10 s, 20 s… hasta 5 min).
 - **No hay duplicados:** el Apps Script revisa el `id` antes de escribir. Si un envío se corta a la mitad y se reintenta, la fila no se repite.
-- **Editar, borrar, ingresos fijos, recurrentes y categorías** necesitan conexión. Sin internet la app te avisa y no hace nada a medias. Excepción: un movimiento que todavía no se ha subido sí se puede editar o borrar sin internet.
+- **Ingresos fijos, recurrentes (agregar/editar/terminar) y categorías** necesitan conexión. Sin internet la app te avisa y no hace nada a medias.
 - **Consultar** (saldo, Visual, historial, calendario) funciona sin internet con la última copia descargada más lo que tengas pendiente.
 - La barra de arriba muestra: conexión, cuántos pendientes hay, última sincronización y errores.
 

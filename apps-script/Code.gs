@@ -6,6 +6,8 @@
  * Clave: Configuración del proyecto > Propiedades del script > CLAVE = (tu clave secreta)
  *
  * GET  ?k=CLAVE                      -> copia de los datos (snapshot)
+ * POST {"action":"sync","ops":[...],"rev":"...","leer":true}
+ *      -> aplica crear/editar/borrar y, en el mismo viaje, devuelve los datos solo si cambiaron
  * GET  ?k=CLAVE&action=ping          -> prueba de conexión
  * POST body (text/plain, JSON): {"k":"CLAVE","action":"...", ...}
  */
@@ -34,7 +36,7 @@ function doGet(e) {
     const p = (e && e.parameter) || {};
     revisarClave(p.k);
     if (p.action === 'ping') return json({ ok: true, ping: 'pong', hora: new Date().toISOString() });
-    return json(Object.assign({ ok: true }, leerTodo()));
+    return json(Object.assign({ ok: true, rev: rev() }, leerTodo()));
   } catch (err) {
     return json({ ok: false, error: String(err.message || err) });
   }
@@ -56,6 +58,7 @@ function doPost(e) {
   if (!lock.tryLock(25000)) return json({ ok: false, error: 'ocupado_reintenta' });
   try {
     const r = ejecutar(body);
+    if (body.action !== 'sync') subirRev(); // cualquier cambio hecho desde la app cambia la versión
     SpreadsheetApp.flush();
     return json(Object.assign({ ok: true }, r || {}));
   } catch (err) {
@@ -79,7 +82,7 @@ function revisarClave(k) {
 
 function ejecutar(b) {
   switch (b.action) {
-    case 'sync':        return sincronizar(b.ops || []);
+    case 'sync':        return sincronizar(b.ops || [], b);
     case 'movEditar':   return movEditar(b.id, b.data);
     case 'movBorrar':   return movBorrar(b.id);
     case 'fijoAgregar': return fijoAgregar(b.data);
@@ -106,23 +109,62 @@ function ejecutar(b) {
 
 // --- movimientos (Registro, columnas A:K, K = id)
 
-function sincronizar(ops) {
+// Aplica la cola del teléfono y, en el mismo viaje, devuelve los datos si cambiaron desde la versión que tiene el teléfono
+function sincronizar(ops, b) {
   const sh = hoja(HOJA.registro);
-  const ids = idsDe(sh, 11);
-  const procesados = [], filas = [];
+  const procesados = [], fallidos = [];
+  let cambios = 0;
+  // 1) ediciones y borrados, uno por uno y en orden (el más reciente gana)
   ops.forEach(function (op) {
-    if (!op || !op.id) return;
-    if (ids[op.id] || filas.some(function (f) { return f[10] === op.id; })) { procesados.push(op.id); return; }
-    filas.push(filaMov(op.data || {}, op.id));
-    procesados.push(op.id);
+    if (!op || !op.id || (op.operacion !== 'editar' && op.operacion !== 'borrar')) return;
+    try {
+      if (op.operacion === 'borrar') { if (!borrarPorId(HOJA.registro, 11, op.id).yaNoExistia) cambios++; }
+      else {
+        let fila = null;
+        try { fila = filaPorId(sh, 11, op.id); } catch (e) { if (String(e.message) !== 'no_encontrado') throw e; }
+        if (fila) { sh.getRange(fila, 1, 1, 11).setValues([filaMov(op.data || {}, op.id)]); formatoMov(sh, fila, 1); cambios++; }
+      }
+      procesados.push(op.id);
+    } catch (e) { fallidos.push({ id: op.id, error: String(e.message || e) }); }
+  });
+  // 2) movimientos nuevos, todos juntos; si el id ya existe (reintento) se actualiza en vez de duplicarse
+  const ids = idsDe(sh, 11), filas = [];
+  ops.forEach(function (op) {
+    if (!op || !op.id || (op.operacion && op.operacion !== 'crear')) return;
+    try {
+      const f = filaMov(op.data || {}, op.id);
+      if (ids[op.id]) {
+        const fila = filaPorId(sh, 11, op.id);
+        sh.getRange(fila, 1, 1, 11).setValues([f]); formatoMov(sh, fila, 1);
+      } else if (!filas.some(function (x) { return x[10] === op.id; })) filas.push(f);
+      procesados.push(op.id); cambios++;
+    } catch (e) { fallidos.push({ id: op.id, error: String(e.message || e) }); }
   });
   if (filas.length) {
     const fila = ultimaFila(sh, 1) + 1;
     sh.getRange(fila, 1, filas.length, 11).setValues(filas);
     formatoMov(sh, fila, filas.length);
   }
-  return { procesados: procesados, agregados: filas.length };
+  if (cambios) { SpreadsheetApp.flush(); subirRev(); }
+  const out = { procesados: procesados, fallidos: fallidos, agregados: filas.length, rev: rev() };
+  if (b && b.leer) {
+    if (!b.forzar && b.rev && b.rev === out.rev) out.sinCambios = true;
+    else out.datos = leerTodo();
+  }
+  return out;
 }
+
+// --- versión de los datos: cambia con cada escritura, para que el teléfono solo descargue cuando hay algo nuevo
+function rev() {
+  const p = PropertiesService.getScriptProperties();
+  let r = p.getProperty('REV');
+  if (!r) { r = nuevaRev(); p.setProperty('REV', r); }
+  return r;
+}
+function subirRev() { PropertiesService.getScriptProperties().setProperty('REV', nuevaRev()); }
+function nuevaRev() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+// Si editas la hoja a mano, la versión también cambia
+function onEdit(e) { try { subirRev(); } catch (err) { /* noop */ } }
 
 function filaMov(d, id) {
   const f = fechaPartes(d.fecha);

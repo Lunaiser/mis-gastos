@@ -35,13 +35,20 @@ function rebuild() {
     if (c.nombre) { cfg.cats.push(c.nombre); cfg.tipo[c.nombre] = c.tipo; cfg.subs[c.nombre] = (c.subs || []).filter(Boolean); }
   });
   cfg.pagos = (s.metodos || []).filter(Boolean);
-  const ids = new Set();
-  rows = (s.registro || []).map(r => { ids.add(r.id); return { id: r.id, f: pDate(r.fecha), cat: r.cat, sub: r.sub, desc: r.desc, monto: r.monto, met: r.met, not: r.notas, tipo: r.tipo }; }).filter(r => r.f);
+  // n = orden en que se capturó (la hoja guarda en orden de llegada); sirve para mostrar lo más reciente primero
+  const byId = new Map();
+  rows = (s.registro || []).map((r, i) => { const x = { id: r.id, n: i, f: pDate(r.fecha), cat: r.cat, sub: r.sub, desc: r.desc, monto: r.monto, met: r.met, not: r.notas, tipo: r.tipo }; byId.set(r.id, x); return x; }).filter(r => r.f);
+  let n = rows.length;
   cola.forEach(o => {
-    if (ids.has(o.id) || o.operacion !== 'crear') return;
-    const d = o.data || {};
-    rows.push({ id: o.id, f: pDate(d.fecha), cat: d.cat, sub: d.sub, desc: d.desc, monto: d.monto, met: d.met, not: d.notas, tipo: cfg.tipo[d.cat] || '', pend: true, est: o.estado, err: o.error });
+    if (o.estado === 'enviado' && byId.has(o.id)) return; // ya está en la copia
+    const d = o.data || {}, op = o.operacion || 'crear', ex = byId.get(o.id);
+    const marca = { pend: true, est: o.estado, err: o.error };
+    if (op === 'borrar') { if (ex) ex.oculto = true; return; }
+    const datos = { f: pDate(d.fecha), cat: d.cat, sub: d.sub, desc: d.desc, monto: d.monto, met: d.met, not: d.notas, tipo: cfg.tipo[d.cat] || '' };
+    if (ex) { Object.assign(ex, datos, marca); return; }
+    if (op === 'crear') { const x = Object.assign({ id: o.id, n: n++ }, datos, marca); byId.set(o.id, x); rows.push(x); }
   });
+  rows = rows.filter(r => r.f && !r.oculto);
   incs = (s.fijos || []).slice();
   recs = (s.recurrentes || []).slice();
 }
@@ -64,9 +71,22 @@ async function crearMov(data) {
   await refresh();
   if (navigator.onLine) Sync.ahora();
 }
-// acciones que requieren conexión
+// editar o borrar un movimiento: se aplica al instante en el teléfono y se sube después (el cambio más reciente gana)
+async function cambiarMov(id, operacion, data) {
+  const t = Date.now(), c = (await DB.cola()).find(o => o.id === id);
+  if (c && c.operacion === 'crear' && c.estado !== 'enviado') {
+    // aún no llega a la hoja: si no está viajando, basta con cambiarlo o quitarlo de la cola
+    if (operacion === 'borrar' && !Sync.estado.subiendo) await DB.del(id);
+    else { if (operacion === 'borrar') c.operacion = 'borrar'; else c.data = data; c.actualizadoEn = t; c.estado = 'pendiente'; c.error = null; await DB.put(c); }
+  } else {
+    await DB.put({ id, creadoEn: c ? c.creadoEn : t, actualizadoEn: t, estado: 'pendiente', operacion, data: data || null, intentos: 0, error: null });
+  }
+  await refresh();
+  if (navigator.onLine) Sync.ahora();
+}
+// acciones que requieren conexión (ingresos fijos, recurrentes y listas)
 async function enLinea(body) {
-  if (!navigator.onLine) fail('Necesitas conexión para esto. Sin internet solo puedes agregar gastos e ingresos extra.');
+  if (!navigator.onLine) fail('Necesitas conexión para esto. Sin internet puedes agregar, editar y borrar gastos e ingresos extra.');
   const r = await API.post(body);
   await Sync.ahora();
   return r;
@@ -127,7 +147,7 @@ function setMode(m, fromEdit) {
 const badge = r => r.pend ? (r.est === 'error' ? `<span class="badge err" title="${esc(r.err || '')}">error al subir</span>` : r.est === 'enviado' ? '' : '<span class="badge">por subir</span>') : '';
 const rowLi = r => { const isIn = tipoDe(r) === 'Ingreso'; return `<li data-id="${esc(r.id)}"><div><div>${esc(r.desc || r.sub || r.cat)}${badge(r)}</div><div class="d">${pad(r.f.d)}/${pad(r.f.m)}/${r.f.y} · ${esc(r.cat)}${r.sub ? ' · ' + esc(r.sub) : ''}</div></div><div class="m${isIn ? ' in' : ''}">${isIn ? '+' : ''}${esc(fmtQ(r.monto))}</div><div class="b"><button class="sm" data-edit="${esc(r.id)}">Editar</button><button class="sm" data-del="${esc(r.id)}">Borrar</button></div></li>`; };
 const sortKey = r => r.f.y * 1e6 + r.f.m * 1e4 + r.f.d * 100;
-function modeRows() { return rows.filter(r => (mode === 'i') === (tipoDe(r) === 'Ingreso')).sort((a, b) => sortKey(b) - sortKey(a) || (b.pend ? 1 : 0) - (a.pend ? 1 : 0)); }
+function modeRows() { return rows.filter(r => (mode === 'i') === (tipoDe(r) === 'Ingreso')).sort((a, b) => sortKey(b) - sortKey(a) || b.n - a.n); }
 function render() {
   $('mesLbl').textContent = MESES[CM - 1] + ' ' + CY;
   const mes = rows.filter(r => r.f.y === CY && r.f.m === CM);
@@ -281,18 +301,12 @@ function openRec(act, id, day) {
   const x = recs.find(i => i.id === id); if (!x) return; const slot = cardSlot('rec-' + id); if (!slot) return; slot.dataset.kind = 'rec'; slot.dataset.act = act; slot.dataset.id = id;
   if (act === 'edit') panel(slot, `${offNote()}<p>Los cambios aplican a los meses que registres de aquí en adelante; lo ya registrado no cambia.${recDone(x) ? ' Si cambias el nombre, el registro de este mes seguirá con el nombre anterior.' : ''}</p>` + recForm(x) + `<div style="margin-top:10px">${btnsHtml('Guardar cambios')}</div>`);
   if (act === 'reg') { const d = recDay(x); panel(slot, `<p>Se marca como pagado y se agrega como gasto de ${esc(MESES[CM - 1])}. Funciona sin internet.${x.dia ? '' : ' No tiene día fijo: se guarda con fecha del día 1, puedes cambiarla.'}</p><div class="grid"><label><span>Monto (Q)</span><input data-k="monto" inputmode="decimal" value="${x.monto}"></label><label><span>Fecha</span><input type="date" data-k="fecha" value="${CY}-${pad(CM)}-${pad(d)}"></label></div><div style="margin-top:10px">${btnsHtml('Marcar como pagado')}</div>`); }
-  if (act === 'unreg') { const rr = recRows(x); panel(slot, `${rr.some(r => !r.pend) ? offNote() : ''}<p>Se borrará ${rr.length > 1 ? 'los ' + rr.length + ' registros' : 'el registro'} de ${esc(MESES[CM - 1])} (${rr.map(r => esc(fmtQ(r.monto)) + ' del ' + r.f.d).join(', ')}) y "${esc(x.nombre)}" volverá a quedar pendiente.</p>${btnsHtml('Sí, marcar pendiente')}`); }
+  if (act === 'unreg') { const rr = recRows(x); panel(slot, `<p>Se borrará ${rr.length > 1 ? 'los ' + rr.length + ' registros' : 'el registro'} de ${esc(MESES[CM - 1])} (${rr.map(r => esc(fmtQ(r.monto)) + ' del ' + r.f.d).join(', ')}) y "${esc(x.nombre)}" volverá a quedar pendiente.</p>${btnsHtml('Sí, marcar pendiente')}`); }
   if (act === 'end') panel(slot, `${offNote()}<p>Elige el último mes en que pagaste este gasto. Después ya no aparecerá como pendiente.</p><label><span>Último mes</span><input type="month" data-k="hasta" value="${ymStr(CYM)}"></label><div style="margin-top:10px">${btnsHtml('Terminar')}</div>`);
   if (act === 'rm') panel(slot, `${offNote()}<p>¿Eliminar "${esc(x.nombre)}" de tus recurrentes? Lo que ya registraste en meses anteriores se queda.</p>${btnsHtml('Sí, eliminar')}`);
 }
 const recMov = (x, monto, f) => ({ fecha: isoF(f), cat: x.cat, sub: x.sub, desc: x.nombre, monto, met: x.met, notas: recKey(x) });
-async function borrarMov(r) {
-  const c = colaItem(r.id);
-  if (c) { await DB.del(r.id); await refresh(); return; }
-  await enLinea({ action: 'movBorrar', id: r.id });
-  try { await DB.del(r.id); } catch (e) { /* noop */ }
-  await refresh();
-}
+async function borrarMov(r) { await cambiarMov(r.id, 'borrar'); }
 async function doRec(box) {
   if (busy) return; const act = box.dataset.act, id = box.dataset.id, x = recs.find(i => i.id === id);
   const g = k => { const el = box.querySelector(`[data-k="${k}"]`); return el ? el.value.trim() : ''; };
@@ -508,7 +522,7 @@ document.addEventListener('click', async e => {
     busy = false;
   }
 });
-$('recReload').addEventListener('click', () => Sync.ahora());
+$('recReload').addEventListener('click', () => Sync.ahora(true));
 
 // ------------------------------------------------------------ calendario de recurrentes
 let calSel = null;
@@ -646,10 +660,8 @@ async function save(ev) {
   busy = true; $('save').disabled = true; const lbl = $('save').textContent; $('save').textContent = 'Guardando…'; msg('');
   try {
     if (editing) {
-      const c = colaItem(editing);
-      if (c) { c.data = data; c.actualizadoEn = Date.now(); c.estado = 'pendiente'; c.error = null; await DB.put(c); await refresh(); if (navigator.onLine) Sync.ahora(); }
-      else await enLinea({ action: 'movEditar', id: editing, data });
-      msg(`Cambios guardados: ${fmtQ(data.monto)} en ${cat}.`); clearForm();
+      await cambiarMov(editing, 'editar', data);
+      msg(`Cambios guardados: ${fmtQ(data.monto)} en ${cat}${navigator.onLine ? '' : ' · se subirán cuando vuelva el internet'}.`); clearForm();
     } else {
       await crearMov(data);
       msg(`Guardado: ${fmtQ(data.monto)} en ${cat}${navigator.onLine ? '' : ' · se subirá cuando vuelva el internet'}.`);
@@ -660,11 +672,10 @@ async function save(ev) {
 }
 function startEdit(id) {
   const r = rows.find(x => x.id === id); if (!r) return; queue = [];
-  if (!r.pend && !navigator.onLine) { msg('Sin conexión: solo puedes editar movimientos que aún no se han subido.', true); }
   const m = tipoDe(r) === 'Ingreso' ? 'i' : 'g'; if (m !== mode) { setMode(m, true); fillCats(true); } if (m === 'g' && sub !== 'n') setSub('n'); if (m === 'i' && isub !== 'x') setISub('x');
   setEditing(id); opts($('fCat'), cfg.cats.filter(c => isInc(c) === (m === 'i')).concat(cfg.cats.includes(r.cat) ? [] : [r.cat]), false);
   setForm({ fecha: isoF(r.f), categoria: r.cat, subcategoria: r.sub, descripcion: r.desc, monto: r.monto, metodo: r.met, notas: r.not });
-  if (r.pend || navigator.onLine) msg('Cambia lo que necesites y toca Guardar cambios.');
+  msg('Cambia lo que necesites y toca Guardar cambios.');
   $('formSec').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 async function del(id) {
@@ -736,14 +747,14 @@ $('setForm').addEventListener('submit', async e => {
     await API.ping(url, clave);
     API.set({ url, clave }); await DB.set('conf', { url, clave });
     smsg('Conectado. Descargando tus datos…', 'ok');
-    await Sync.ahora();
+    await Sync.ahora(true);
     if (Sync.estado.error) smsg(Sync.estado.error, 'err');
     else { smsg('¡Listo! Ya puedes usar la app, incluso sin internet.', 'ok'); setTimeout(() => cerrar('setup'), 900); }
   } catch (err) { smsg(textoError(err), 'err'); }
   $('setBtn').disabled = false;
 });
-$('syncBtn').addEventListener('click', () => Sync.ahora());
-$('reload').addEventListener('click', () => Sync.ahora());
+$('syncBtn').addEventListener('click', () => Sync.ahora(true));
+$('reload').addEventListener('click', () => Sync.ahora(true));
 
 // ------------------------------------------------------------ navegación
 $('tabG').addEventListener('click', () => setMode('g')); $('tabI').addEventListener('click', () => setMode('i')); $('tabV').addEventListener('click', () => setMode('v'));
