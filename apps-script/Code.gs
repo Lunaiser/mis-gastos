@@ -183,13 +183,13 @@ function escribirMov(sh, fila, filas) {
   sh.getRange(fila, 11, filas.length, 1).setValues(filas.map(function (f) { return [f[10]]; }));
 }
 
-// El formato es solo visual: si la hoja lo rechaza (por ejemplo, dentro de una tabla), el dato ya quedó guardado
+// El formato es solo visual. La tabla de Google solo acepta formato columna por columna,
+// y los cambios se aplican al hacer flush; por eso va de a una columna y con su propio flush.
 function formatoMov(sh, fila, n) {
-  try {
-    sh.getRange(fila, 1, n, 1).setNumberFormat('dd/mm/yyyy');
-    sh.getRange(fila, 2, n, 2).setNumberFormat('0');
-    sh.getRange(fila, 8, n, 1).setNumberFormat('"Q"#,##0.00');
-  } catch (e) { console.warn('formato: ' + e.message); }
+  [[1, 'dd/mm/yyyy'], [2, '0'], [3, '0'], [8, '"Q"#,##0.00']].forEach(function (c) {
+    try { sh.getRange(fila, c[0], n, 1).setNumberFormat(c[1]); SpreadsheetApp.flush(); }
+    catch (e) { console.warn('formato col ' + c[0] + ': ' + e.message); }
+  });
 }
 
 function movEditar(id, d) {
