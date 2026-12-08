@@ -62,12 +62,14 @@ function doPost(e) {
     SpreadsheetApp.flush();
     return json(Object.assign({ ok: true }, r || {}));
   } catch (err) {
-    return json({ ok: false, error: String(err.message || err) });
+    console.error(err && err.stack || err);
+    return json({ ok: false, error: String(err.message || err), donde: lineaDe(err) });
   } finally {
     lock.releaseLock();
   }
 }
 
+function lineaDe(err) { const m = String(err && err.stack || '').match(/Code(?:\.gs)?:(\d+)/); return m ? 'línea ' + m[1] : ''; }
 function json(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -174,10 +176,13 @@ function filaMov(d, id) {
   ];
 }
 
+// El formato es solo visual: si la hoja lo rechaza (por ejemplo, dentro de una tabla), el dato ya quedó guardado
 function formatoMov(sh, fila, n) {
-  sh.getRange(fila, 1, n, 1).setNumberFormat('dd/mm/yyyy');
-  sh.getRange(fila, 2, n, 2).setNumberFormat('0');
-  sh.getRange(fila, 8, n, 1).setNumberFormat('"Q"#,##0.00');
+  try {
+    sh.getRange(fila, 1, n, 1).setNumberFormat('dd/mm/yyyy');
+    sh.getRange(fila, 2, n, 2).setNumberFormat('0');
+    sh.getRange(fila, 8, n, 1).setNumberFormat('"Q"#,##0.00');
+  } catch (e) { console.warn('formato: ' + e.message); }
 }
 
 function movEditar(id, d) {

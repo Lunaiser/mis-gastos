@@ -17,7 +17,7 @@ const API = (() => {
     } finally { if (t) clearTimeout(t); }
     let j;
     try { j = await r.json(); } catch (e) { throw err('respuesta', 'El servidor respondió algo inesperado. Revisa la URL del Apps Script.'); }
-    if (!j || j.ok !== true) throw err((j && j.error) || 'servidor', (j && j.error) || 'Error del servidor');
+    if (!j || j.ok !== true) { const e = err((j && j.error) || 'servidor', (j && j.error) || 'Error del servidor'); e.donde = j && j.donde; throw e; }
     return j;
   }
   function need() { if (!conf || !conf.url || !conf.clave) throw err('sin_config', 'Falta conectar la app con tu hoja.'); }
@@ -53,7 +53,7 @@ function textoError(e) {
   if (c === 'maximo_10_metodos') return 'Ya tienes 10 métodos, el máximo.';
   if (c === 'fecha_invalida') return 'La fecha no es válida.';
   if (c === 'monto_invalido') return 'El monto no es válido.';
-  return 'Algo falló: ' + c;
+  return 'Algo falló: ' + c + (e && e.donde ? ` (${e.donde})` : '');
 }
 
 const Sync = (() => {
