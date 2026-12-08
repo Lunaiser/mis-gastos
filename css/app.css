@@ -206,3 +206,4 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .badge{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px;margin-left:6px;background:#f6e6bf;color:#6b4c00;vertical-align:middle}
 .badge.err{background:#ffd9cf;color:#9b2100}
 #setMsg{min-height:22px;font-size:15px;margin:12px 0 0}#setMsg.err{color:var(--acc)}#setMsg.ok{color:var(--pos)}
+.sbar #sTxt.full{white-space:normal;overflow:visible}

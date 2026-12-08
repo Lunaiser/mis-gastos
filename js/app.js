@@ -754,6 +754,8 @@ $('setForm').addEventListener('submit', async e => {
   $('setBtn').disabled = false;
 });
 $('syncBtn').addEventListener('click', () => Sync.ahora(true));
+// tocar el estado muestra el mensaje completo
+$('sTxt').addEventListener('click', () => $('sTxt').classList.toggle('full'));
 $('reload').addEventListener('click', () => Sync.ahora(true));
 
 // ------------------------------------------------------------ navegación
