@@ -811,6 +811,22 @@ window.addEventListener('online', renderStatus); window.addEventListener('offlin
 
 // service worker: guarda la app para abrir sin internet
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* noop */ }); });
+  // Al haber versión nueva se aplica sola (si no estás a media captura), sin tener que abrir la app dos veces
+  const habia = !!navigator.serviceWorker.controller;
+  let recargando = false;
+  const aplicar = () => {
+    if (recargando) return;
+    const ocupado = busy || editing || $('fMonto').value.trim() || $('txt').value.trim() || !['hist', 'ed'].every(k => $(k).hidden);
+    if (!ocupado) { recargando = true; location.reload(); return; }
+    msg('Hay una versión nueva de la app. Se aplicará cuando termines lo que estás haciendo.');
+    setTimeout(aplicar, 5000);
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia) aplicar(); });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      // revisa si hay versión nueva cada vez que vuelves a la app
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine) reg.update().catch(() => { /* noop */ }); });
+    }).catch(() => { /* noop */ });
+  });
 }
 })();

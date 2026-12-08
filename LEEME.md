@@ -46,7 +46,7 @@ App para tu teléfono (PWA) que registra gastos e ingresos, **funciona sin conex
 1. Cambia los archivos (o pídeselo a Claude).
 2. En `sw.js` sube el número de `VERSION` (por ejemplo `mis-gastos-v1.0.1`). Así el teléfono descarga la versión nueva.
 3. Sube los archivos al repositorio. GitHub Pages publica en 1 o 2 minutos.
-4. En el teléfono, cierra la app por completo y ábrela dos veces (la primera descarga, la segunda usa la versión nueva).
+4. En el teléfono, abre la app (o vuelve a ella): detecta la versión nueva y se recarga sola en unos segundos. Si estás a media captura, espera a que termines.
 
 ## Actualizar el Apps Script sin cambiar la URL
 
