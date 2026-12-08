@@ -364,7 +364,7 @@ $('addRec').addEventListener('click', () => openRec('add'));
 let edKind = null, edCat = null;
 const tiposFor = () => mode === 'i' ? ['Ingreso'] : ['Gasto', 'Inversión', 'Pago de deuda'];
 function openEd(kind) { edKind = kind; edCat = kind === 'sub' ? ($('fCat').value || catsFor(mode)[0]) : null; emsg(''); renderEd(); abrir('ed'); }
-function closeEd() { cerrar('ed'); fillCats(true); opts($('fMet'), cfg.pagos, true, true); }
+function closeEd(porAtras) { cerrar('ed', porAtras); fillCats(true); opts($('fMet'), cfg.pagos, true, true); }
 function renderEd() {
   const I = mode === 'i'; let items = [], hint = '', title = '';
   $('edPick').innerHTML = '';
@@ -447,8 +447,25 @@ $('ed').addEventListener('change', e => { if (e.target.id === 'edCatSel') { edCa
 $('ed').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'edNew') { e.preventDefault(); edAdd(); } });
 
 // ------------------------------------------------------------ ventanas (historial, editor, ajustes)
-function abrir(id) { $(id).hidden = false; document.body.classList.add('noscroll'); $(id).scrollTop = 0; }
-function cerrar(id) { $(id).hidden = true; if (['hist', 'ed', 'setup'].every(k => $(k).hidden)) document.body.classList.remove('noscroll'); }
+// Cada ventana abierta agrega un paso al historial, así el botón Atrás de Android la cierra en vez de salir de la app
+let ignorarAtras = 0;
+function abrir(id) {
+  const ya = !$(id).hidden;
+  $(id).hidden = false; document.body.classList.add('noscroll'); $(id).scrollTop = 0;
+  if (!ya) try { history.pushState({ ov: id }, '', location.href); } catch (e) { /* noop */ }
+}
+function cerrar(id, porAtras) {
+  if ($(id).hidden) return;
+  $(id).hidden = true; if (['hist', 'ed', 'setup'].every(k => $(k).hidden)) document.body.classList.remove('noscroll');
+  if (!porAtras && history.state && history.state.ov === id) { ignorarAtras++; history.back(); }
+}
+window.addEventListener('popstate', () => {
+  if (ignorarAtras) { ignorarAtras--; return; }
+  const top = ['setup', 'ed', 'hist'].find(k => !$(k).hidden);
+  if (!top) return;
+  if (top === 'setup' && !API.conf) { try { history.pushState({ ov: 'setup' }, '', location.href); } catch (e) { /* noop */ } return; } // primera conexión: no se puede salir
+  if (top === 'ed') closeEd(true); else cerrar(top, true);
+});
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('ed').hidden) closeEd(); else if (!$('hist').hidden) cerrar('hist'); else if (!$('setup').hidden && API.conf) cerrar('setup'); });
 
 // ------------------------------------------------------------ historial por semana
