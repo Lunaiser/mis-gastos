@@ -127,7 +127,7 @@ function sincronizar(ops, b) {
         if (fila) { escribirMov(sh, fila, [filaMov(op.data || {}, op.id)]); formatoMov(sh, fila, 1); cambios++; }
       }
       procesados.push(op.id);
-    } catch (e) { fallidos.push({ id: op.id, error: String(e.message || e) }); }
+    } catch (e) { fallidos.push({ id: op.id, error: String(e.message || e), donde: lineaDe(e) }); }
   });
   // 2) movimientos nuevos, todos juntos; si el id ya existe (reintento) se actualiza en vez de duplicarse
   const ids = idsDe(sh, 11), filas = [];
@@ -140,7 +140,7 @@ function sincronizar(ops, b) {
         escribirMov(sh, fila, [f]); formatoMov(sh, fila, 1);
       } else if (!filas.some(function (x) { return x[10] === op.id; })) filas.push(f);
       procesados.push(op.id); cambios++;
-    } catch (e) { fallidos.push({ id: op.id, error: String(e.message || e) }); }
+    } catch (e) { fallidos.push({ id: op.id, error: String(e.message || e), donde: lineaDe(e) }); }
   });
   if (filas.length) {
     const fila = ultimaFila(sh, 1) + 1;

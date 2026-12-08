@@ -207,3 +207,6 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .badge.err{background:#ffd9cf;color:#9b2100}
 #setMsg{min-height:22px;font-size:15px;margin:12px 0 0}#setMsg.err{color:var(--acc)}#setMsg.ok{color:var(--pos)}
 .sbar #sTxt.full{white-space:normal;overflow:visible}
+.serr{margin-top:8px;padding:10px 12px;border-radius:10px;background:#3a1309;border:1px solid #8a2a12;color:#ffd9cf;font-size:13px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.serr b{display:block;color:#fff;margin-bottom:4px}.serr ul{margin:4px 0 0;padding-left:18px}.serr li{margin:2px 0}
+@media (prefers-color-scheme: light){.serr{background:#fff1ec;border-color:#f3b4a3;color:#7a1d05}.serr b{color:#5a1200}}

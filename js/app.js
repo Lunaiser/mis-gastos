@@ -103,7 +103,16 @@ function renderStatus() {
   else if (st.error) { const s = st.proximo ? Math.max(1, Math.round((st.proximo - Date.now()) / 1000)) : 0; t = `${st.error}${pend.length ? ` · ${pend.length} pendiente${pend.length > 1 ? 's' : ''}` : ''}${s ? ` · reintento en ${s} s` : ''}`; c = 'err'; }
   else if (pend.length) { t = `${pend.length} pendiente${pend.length > 1 ? 's' : ''} de subir${errs ? ` (${errs} con error)` : ''}`; c = 'pend'; }
   else t = `Todo al día${st.ultimo ? ' · sincronizado ' + hora(st.ultimo) : ''}`;
+  // el texto corto va en la barra; el detalle completo va en un recuadro debajo
+  const malos = pend.filter(o => o.estado === 'error' && o.error);
+  if (c === 'err' && API.conf) t = `No se pudo sincronizar${pend.length ? ` · ${pend.length} pendiente${pend.length > 1 ? 's' : ''}` : ''}`;
   $('sTxt').textContent = t; dot.className = 'dot ' + c;
+  const box = $('sErr'), det = [];
+  if (st.error && API.conf) { const s = st.proximo ? Math.max(1, Math.round((st.proximo - Date.now()) / 1000)) : 0; det.push(`${esc(st.error)}${s ? ` <span style="opacity:.75">· reintento en ${s} s</span>` : ''}`); }
+  const porMsg = {}; malos.forEach(o => { porMsg[o.error] = (porMsg[o.error] || []).concat(o); });
+  const items = Object.entries(porMsg).map(([m, os]) => `<li>${esc(os.map(o => (o.data && (o.data.desc || o.data.cat)) || 'movimiento').slice(0, 3).join(', '))}${os.length > 3 ? ` y ${os.length - 3} más` : ''}: ${esc(m)}</li>`);
+  if (det.length || items.length) { box.innerHTML = `<b>Detalle del error</b>${det.join('<br>')}${items.length ? `<ul>${items.join('')}</ul>` : ''}`; box.hidden = false; }
+  else { box.hidden = true; box.innerHTML = ''; }
   $('syncBtn').disabled = st.subiendo || !navigator.onLine || !API.conf;
   $('conn').textContent = st.ultimo ? `Última sincronización: ${hora(st.ultimo)}` : (loaded ? 'Datos guardados en el teléfono.' : 'Cargando tus datos…');
   $('recUpd').textContent = st.ultimo ? `Actualizado ${hora(st.ultimo)}` : '';

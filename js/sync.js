@@ -74,7 +74,7 @@ const Sync = (() => {
   // Marca el resultado de un lote sin pisar lo que el usuario cambió mientras viajaba
   async function marcar(lote, procesados, fallidos) {
     const ok = new Set(procesados || []), mal = {};
-    (fallidos || []).forEach(f => { mal[f.id] = f.error; });
+    (fallidos || []).forEach(f => { mal[f.id] = f; });
     const actuales = {}; (await DB.cola()).forEach(o => { actuales[o.id] = o; });
     const ahora = Date.now();
     for (const o of lote) {
@@ -85,7 +85,7 @@ const Sync = (() => {
         continue;
       }
       if (ok.has(o.id)) { cur.estado = 'enviado'; cur.error = null; }
-      else if (mal[o.id]) { cur.estado = 'error'; cur.error = textoError({ code: mal[o.id] }); cur.intentos = (cur.intentos || 0) + 1; }
+      else if (mal[o.id]) { cur.estado = 'error'; cur.error = textoError({ code: mal[o.id].error, donde: mal[o.id].donde }); cur.intentos = (cur.intentos || 0) + 1; }
       else continue;
       cur.actualizadoEn = ahora; o.actualizadoEn = ahora; await DB.put(cur);
     }
@@ -138,7 +138,7 @@ const Sync = (() => {
         cola = cola.slice(LOTE);
       } while (cola.length);
       if (r && r.datos) await guardarDatos(r.datos, r.rev);
-      else if (!r || !r.rev) { const s = await API.snapshot(); await guardarDatos(s, s.rev); }
+      else if (!r || !r.rev || !snap) { const s = await API.snapshot(); await guardarDatos(s, s.rev); }
       // lo confirmado ya viene en la copia nueva (o ya estaba en la que tenemos)
       for (const o of await DB.cola()) if (o.estado === 'enviado') await DB.del(o.id);
       fallos = 0; estado.ultimo = Date.now(); await DB.set('ultimaSync', estado.ultimo);
