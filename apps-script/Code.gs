@@ -178,7 +178,7 @@ function fijoCambiar(id, nuevoId, monto, desde) {
   }
   if (!nuevoId) throw new Error('falta_id');
   if (idsDe(sh, 8)[nuevoId]) return { id: nuevoId, repetido: true };
-  const hastaAnt = v[3] instanceof Date ? aaaamm(v[3]) : null;
+  const hastaAnt = esFecha(v[3]) ? aaaamm(v[3]) : null;
   sh.getRange(fila, 4).setValue(mesFin(mesAnterior(nuevo)));
   const f2 = ultimaFila(sh, 1) + 1;
   sh.getRange(f2, 1, 1, 8).setValues([filaFijo({
@@ -355,29 +355,32 @@ function leerTodo() {
   const metodos = met.map(function (r) { return String(r[0]).trim(); });
 
   const reg = hoja(HOJA.registro), nReg = ultimaFila(reg, 1) - FILA0 + 1;
-  const registro = nReg > 0 ? reg.getRange(FILA0, 1, nReg, 11).getValues().filter(function (r) { return r[0] instanceof Date && r[10]; }).map(function (r) {
+  const registro = nReg > 0 ? reg.getRange(FILA0, 1, nReg, 11).getValues().filter(function (r) { return esFecha(r[0]) && r[10]; }).map(function (r) {
     return { id: String(r[10]), fecha: Utilities.formatDate(r[0], tz, 'yyyy-MM-dd'), tipo: String(r[3]), cat: String(r[4]), sub: String(r[5]),
       desc: String(r[6]), monto: Number(r[7]) || 0, met: String(r[8]), notas: String(r[9]) };
   }) : [];
 
   const fj = hoja(HOJA.fijos), nF = ultimaFila(fj, 1) - FILA0 + 1;
-  const fijos = nF > 0 ? fj.getRange(FILA0, 1, nF, 8).getValues().filter(function (r) { return r[0] && r[2] instanceof Date && r[7]; }).map(function (r) {
+  const fijos = nF > 0 ? fj.getRange(FILA0, 1, nF, 8).getValues().filter(function (r) { return r[0] && esFecha(r[2]) && r[7]; }).map(function (r) {
     return { id: String(r[7]), nombre: String(r[0]), monto: Number(r[1]) || 0, desde: aaaamm(r[2]),
-      hasta: r[3] instanceof Date ? aaaamm(r[3]) : null, notas: String(r[4]) };
+      hasta: esFecha(r[3]) ? aaaamm(r[3]) : null, notas: String(r[4]) };
   }) : [];
 
   const rc = hoja(HOJA.recur), nR = ultimaFila(rc, 1) - FILA0 + 1;
-  const recurrentes = nR > 0 ? rc.getRange(FILA0, 1, nR, 12).getValues().filter(function (r) { return r[0] && r[6] instanceof Date && r[11]; }).map(function (r) {
+  const recurrentes = nR > 0 ? rc.getRange(FILA0, 1, nR, 12).getValues().filter(function (r) { return r[0] && esFecha(r[6]) && r[11]; }).map(function (r) {
     const dia = parseInt(r[4], 10);
     return { id: String(r[11]), nombre: String(r[0]), cat: String(r[1]), sub: String(r[2]), monto: Number(r[3]) || 0,
       dia: dia >= 1 && dia <= 31 ? dia : null, met: String(r[5]), desde: aaaamm(r[6]),
-      hasta: r[7] instanceof Date ? aaaamm(r[7]) : null, notas: String(r[8]) };
+      hasta: esFecha(r[7]) ? aaaamm(r[7]) : null, notas: String(r[8]) };
   }) : [];
 
   return { hora: new Date().toISOString(), categorias: categorias, metodos: metodos, registro: registro, fijos: fijos, recurrentes: recurrentes };
 }
 
 // ---------------------------------------------------------------- utilidades
+
+// En Apps Script las fechas que vienen de la hoja no siempre pasan "instanceof Date"; esta revisión sí funciona
+function esFecha(v) { return Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime()); }
 
 function hoja(nombre) {
   const sh = SpreadsheetApp.getActive().getSheetByName(nombre);

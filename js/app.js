@@ -290,6 +290,8 @@ async function borrarMov(r) {
   const c = colaItem(r.id);
   if (c) { await DB.del(r.id); await refresh(); return; }
   await enLinea({ action: 'movBorrar', id: r.id });
+  try { await DB.del(r.id); } catch (e) { /* noop */ }
+  await refresh();
 }
 async function doRec(box) {
   if (busy) return; const act = box.dataset.act, id = box.dataset.id, x = recs.find(i => i.id === id);

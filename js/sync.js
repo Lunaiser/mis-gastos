@@ -94,8 +94,8 @@ const Sync = (() => {
       }
       const snap = await API.snapshot();
       await DB.set('snapshot', snap);
-      const ids = new Set((snap.registro || []).map(x => x.id));
-      for (const o of await DB.cola()) if (o.estado === 'enviado' && ids.has(o.id)) await DB.del(o.id);
+      // lo ya confirmado por el servidor se muestra desde la copia nueva; si ya no está ahí es porque se borró
+      for (const o of await DB.cola()) if (o.estado === 'enviado') await DB.del(o.id);
       fallos = 0; estado.ultimo = Date.now(); await DB.set('ultimaSync', estado.ultimo);
       clearTimeout(timer); estado.proximo = 0;
     } catch (e) {
