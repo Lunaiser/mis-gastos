@@ -124,7 +124,7 @@ function sincronizar(ops, b) {
       else {
         let fila = null;
         try { fila = filaPorId(sh, 11, op.id); } catch (e) { if (String(e.message) !== 'no_encontrado') throw e; }
-        if (fila) { sh.getRange(fila, 1, 1, 11).setValues([filaMov(op.data || {}, op.id)]); formatoMov(sh, fila, 1); cambios++; }
+        if (fila) { escribirMov(sh, fila, [filaMov(op.data || {}, op.id)]); formatoMov(sh, fila, 1); cambios++; }
       }
       procesados.push(op.id);
     } catch (e) { fallidos.push({ id: op.id, error: String(e.message || e) }); }
@@ -137,14 +137,14 @@ function sincronizar(ops, b) {
       const f = filaMov(op.data || {}, op.id);
       if (ids[op.id]) {
         const fila = filaPorId(sh, 11, op.id);
-        sh.getRange(fila, 1, 1, 11).setValues([f]); formatoMov(sh, fila, 1);
+        escribirMov(sh, fila, [f]); formatoMov(sh, fila, 1);
       } else if (!filas.some(function (x) { return x[10] === op.id; })) filas.push(f);
       procesados.push(op.id); cambios++;
     } catch (e) { fallidos.push({ id: op.id, error: String(e.message || e) }); }
   });
   if (filas.length) {
     const fila = ultimaFila(sh, 1) + 1;
-    sh.getRange(fila, 1, filas.length, 11).setValues(filas);
+    escribirMov(sh, fila, filas);
     formatoMov(sh, fila, filas.length);
   }
   if (cambios) { SpreadsheetApp.flush(); subirRev(); }
@@ -176,6 +176,13 @@ function filaMov(d, id) {
   ];
 }
 
+// La hoja tiene una tabla de Google en A:J y el id va en K, fuera de la tabla.
+// Google no deja escribir un rango que cruza el borde de una tabla, así que se escribe en dos partes.
+function escribirMov(sh, fila, filas) {
+  sh.getRange(fila, 1, filas.length, 10).setValues(filas.map(function (f) { return f.slice(0, 10); }));
+  sh.getRange(fila, 11, filas.length, 1).setValues(filas.map(function (f) { return [f[10]]; }));
+}
+
 // El formato es solo visual: si la hoja lo rechaza (por ejemplo, dentro de una tabla), el dato ya quedó guardado
 function formatoMov(sh, fila, n) {
   try {
@@ -187,7 +194,7 @@ function formatoMov(sh, fila, n) {
 
 function movEditar(id, d) {
   const sh = hoja(HOJA.registro), fila = filaPorId(sh, 11, id);
-  sh.getRange(fila, 1, 1, 11).setValues([filaMov(d || {}, id)]);
+  escribirMov(sh, fila, [filaMov(d || {}, id)]);
   formatoMov(sh, fila, 1);
   return { id: id };
 }
