@@ -19,12 +19,15 @@
 </head>
 <body data-mode="g" data-sub="n" data-isub="f">
 <noscript>Activa JavaScript para usar Mis Gastos.</noscript>
-<nav class="tabs" aria-label="Vista"><div class="wrap" role="tablist">
-  <button role="tab" id="tabG" aria-selected="true" data-mode="g">Gastos</button>
-  <button role="tab" id="tabI" aria-selected="false" data-mode="i">Ingresos</button>
-  <button role="tab" id="tabV" aria-selected="false" data-mode="v">Visual</button>
+<nav class="tabs" aria-label="Vista"><div class="wrap tabrow">
+  <div class="ring" id="ring" data-s="ok"><svg class="cometa" id="cometa" aria-hidden="true"></svg><div class="tabset" role="tablist">
+    <button role="tab" id="tabG" aria-selected="true" data-mode="g">Gastos</button>
+    <button role="tab" id="tabI" aria-selected="false" data-mode="i">Ingresos</button>
+    <button role="tab" id="tabV" aria-selected="false" data-mode="v">Visual</button>
+  </div></div>
+  <button class="syncb" id="syncBtn" aria-label="Sincronizar ahora" title="Sincronizar ahora"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg></button>
 </div>
-<div class="sbar wrap" role="status" aria-live="polite"><span class="dot" id="sDot"></span><span id="sTxt">Cargando…</span><button class="sm" id="syncBtn">Sincronizar ahora</button></div><div id="sErr" class="serr" role="alert" hidden></div></nav>
+<div class="vh" role="status" aria-live="polite"><span id="sDot"></span><span id="sTxt">Cargando…</span></div><div id="sErr" class="serr wrap" role="alert" hidden></div></nav>
 <header class="band top"><div class="wrap">
   <div class="row" style="justify-content:space-between"><h1 style="font-size:34px" id="hTitle">Gastos</h1><span class="eyebrow" id="mesLbl"></span></div>
   <p class="eyebrow" style="margin:14px 0 0" id="bigLbl">Saldo disponible del mes</p>
@@ -141,7 +144,7 @@
 </div>
 <footer class="band" style="padding-top:0"><div class="wrap">
   <div class="row"><button class="sm" id="openSet">Ajustes de conexión</button></div>
-  <p style="margin:10px 0 0">Mis Gastos · versión 1.1.5</p>
+  <p style="margin:10px 0 0">Mis Gastos · versión 1.2.0</p>
 </div></footer>
 <script src="js/db.js"></script>
 <script src="js/sync.js"></script>

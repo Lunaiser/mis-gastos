@@ -94,6 +94,24 @@ async function enLinea(body) {
 const colaItem = id => cola.find(o => o.id === id && o.estado !== 'enviado');
 
 // ------------------------------------------------------------ estado de sincronización
+// Punto amarillo con estela que recorre el contorno de las pestañas
+const Cometa = (() => {
+  const NS = 'http://www.w3.org/2000/svg', svg = $('cometa'), box = $('ring');
+  const capas = [['var(--line)', 100, 1], ['#6f6a66', 30, .55], ['#9a8a62', 20, .75], ['#d6a93c', 11, .9], ['#ffc83d', 5, 1]];
+  const rects = capas.map(([col, l, o], i) => {
+    const r = document.createElementNS(NS, 'rect');
+    [['x', 1], ['y', 1], ['rx', 12.5], ['fill', 'none'], ['stroke-width', 2], ['stroke-opacity', o], ['pathLength', 100], ['stroke-linecap', 'round']].forEach(([k, v]) => r.setAttribute(k, v));
+    r.style.stroke = col;
+    if (i) { r.setAttribute('stroke-dasharray', `${l} ${100 - l}`); r.dataset.l = l; }
+    svg.appendChild(r); return r;
+  });
+  const quieto = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function medir() { const w = box.clientWidth, h = box.clientHeight; rects.forEach(r => { r.setAttribute('width', Math.max(0, w - 2)); r.setAttribute('height', Math.max(0, h - 2)); }); }
+  medir(); if (window.ResizeObserver) new ResizeObserver(medir).observe(box); else window.addEventListener('resize', medir);
+  let on = false, t0 = 0;
+  function cuadro(t) { if (!on) return; const p = ((t - t0) / 1800) % 1 * 100; rects.forEach((r, i) => { if (i) r.setAttribute('stroke-dashoffset', (+r.dataset.l) - p); }); requestAnimationFrame(cuadro); }
+  return { activo(v) { if (v === on) return; on = v; if (v) { medir(); if (quieto) { rects.forEach((r, i) => { if (i) r.setAttribute('stroke-dashoffset', r.dataset.l); }); } else { t0 = performance.now(); requestAnimationFrame(cuadro); } } } };
+})();
 function renderStatus() {
   const st = Sync.estado, pend = cola.filter(o => o.estado !== 'enviado'), errs = pend.filter(o => o.estado === 'error').length;
   const dot = $('sDot'); let t = '', c = '';
@@ -113,7 +131,12 @@ function renderStatus() {
   const items = Object.entries(porMsg).map(([m, os]) => `<li>${esc(os.map(o => (o.data && (o.data.desc || o.data.cat)) || 'movimiento').slice(0, 3).join(', '))}${os.length > 3 ? ` y ${os.length - 3} más` : ''}: ${esc(m)}</li>`);
   if (det.length || items.length) { box.innerHTML = `<b>Detalle del error</b>${det.join('<br>')}${items.length ? `<ul>${items.join('')}</ul>` : ''}`; box.hidden = false; }
   else { box.hidden = true; box.innerHTML = ''; }
-  $('syncBtn').disabled = st.subiendo || !navigator.onLine || !API.conf;
+  // contorno de las pestañas = estado: verde al día, cometa amarillo sincronizando/pendiente, gris sin internet, rojo con error
+  const s = c === 'err' || errs ? 'err' : c === 'run' || c === 'pend' ? 'load' : c === 'off' ? 'off' : 'ok';
+  $('ring').dataset.s = s; Cometa.activo(s === 'load');
+  const b = $('syncBtn'); b.className = 'syncb' + (c === 'run' ? ' run' : s === 'err' ? ' err' : s === 'off' ? ' off' : '');
+  b.disabled = st.subiendo || !navigator.onLine || !API.conf;
+  b.setAttribute('aria-label', s === 'err' ? 'Reintentar sincronización' : 'Sincronizar ahora'); b.title = t;
   $('conn').textContent = st.ultimo ? `Última sincronización: ${hora(st.ultimo)}` : (loaded ? 'Datos guardados en el teléfono.' : 'Cargando tus datos…');
   $('recUpd').textContent = st.ultimo ? `Actualizado ${hora(st.ultimo)}` : '';
   vozDisponible();
@@ -781,7 +804,6 @@ $('setForm').addEventListener('submit', async e => {
 });
 $('syncBtn').addEventListener('click', () => Sync.ahora(true));
 // tocar el estado muestra el mensaje completo
-$('sTxt').addEventListener('click', () => $('sTxt').classList.toggle('full'));
 $('reload').addEventListener('click', () => Sync.ahora(true));
 
 // ------------------------------------------------------------ navegación
