@@ -677,7 +677,9 @@ function drawVis() {
   cols.forEach((cl, i) => cl.forEach(n => {
     if (compact && i === 1) return;
     out += `<rect x="${n.x}" y="${n.y}" width="${NW}" height="${n.h}" rx="2" fill="${n.col}"/>`;
-    const cy = n.y + n.h / 2, lx = i === 0 && !compact ? n.x - 8 : n.x + NW + (compact ? 5 : 8), anc = i === 0 && !compact ? 'end' : 'start', cls = i === 1 ? ' class="c1"' : '';
+    if (i === 0) return; // las fuentes (Salario, etc.) ya se ven en "Entró"
+    // categorías: etiqueta a la izquierda de su tronco; subcategorías: a la derecha (no hay nada después)
+    const izq = i === 2, cy = n.y + n.h / 2, lx = izq ? n.x - (compact ? 6 : 8) : n.x + NW + (compact ? 5 : 8), anc = izq ? 'end' : 'start', cls = i === 1 ? ' class="c1"' : '';
     out += `<text x="${lx}" y="${cy - 3}" text-anchor="${anc}"${cls}>${esc(compact && n.name.length > 16 ? n.name.slice(0, 15) + '…' : n.name)}</text><text class="v" x="${lx}" y="${cy + 12}" text-anchor="${anc}">${esc(fmtQ(n.val))}${i >= 2 && d.tin > 0 ? ' · ' + (n.val / d.tin * 100).toFixed(1) + '%' : ''}</text>`;
   }));
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.style.minWidth = compact ? '0' : W + 'px'; svg.classList.toggle('cmp', compact); svg.innerHTML = out;
