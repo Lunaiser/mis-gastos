@@ -81,7 +81,7 @@ body:not([data-sub=r]) #recSec{display:none}
 .pend .row{margin-top:8px}
 .ok{color:var(--pos);font-size:14px;font-weight:600}
 .due{font-size:14px;color:var(--acc);font-weight:600}
-.cal{margin:0 0 18px}
+.cal{margin:0 0 18px;border:1.5px solid var(--line);border-radius:14px;padding:14px 12px 12px;background:var(--ld5)}.cal:empty{display:none}
 .cal .ch{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
 .cal .ch b{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-size:22px}
 .cgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -262,3 +262,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .swb{display:inline-block;vertical-align:-3px;width:22px;height:22px;min-height:0;padding:0;margin-right:10px;border-radius:6px;border:2px solid var(--ink)}
 .csah .menub{width:40px;height:40px;min-height:0;padding:0;border:0;background:transparent;color:var(--ink);display:flex;align-items:center;justify-content:center}.csah .menub svg{width:26px;height:26px}
 @media(max-width:400px){.tabs .tabset button{font-size:15px;padding:0 4px}}
+
+.card[data-card^="rec-"]{cursor:pointer}.card[data-card^="rec-"] .xtra{display:none}
+.card[data-card^="rec-"].open{background:var(--soft);margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:10px;border-bottom-color:transparent}
+.card[data-card^="rec-"].open .xtra{display:contents}

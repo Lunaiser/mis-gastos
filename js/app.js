@@ -299,15 +299,16 @@ function recCard(x, hist) {
   let st = '';
   if (!hist && x.desde <= SYM && !recActive(x)) { const pc = proxCobro(x); st = pc ? `<span class="hint" style="margin:0">No toca este mes · próximo cobro en ${esc(ymLbl(pc))}</span>` : ''; }
   else if (!hist) { const s = recState(x); st = { pagado: '<span class="ok">✓ Pagado este mes</span>', hoy: '<span class="due">Se cobra hoy</span>', nopag: `<span class="due">No pagado · venció el día ${recDay(x)}</span>`, prox: `<span class="hint" style="margin:0">Próximo · día ${recDay(x)}</span>`, sinf: '<span class="hint" style="margin:0">Pendiente este mes (sin día fijo)</span>' }[s] || ''; }
-  const btns = hist ? `<button class="sm" data-ra="edit" data-id="${id}">Editar</button><button class="sm" data-ra="rm" data-id="${id}">Eliminar</button>`
-    : `${canPay(x) ? `<button class="sm pri" data-ra="reg" data-id="${id}">Marcar como pagado</button>` : ''}${recActive(x) && recDone(x) ? `<button class="sm" data-ra="unreg" data-id="${id}">Marcar pendiente</button>` : ''}<button class="sm" data-ra="edit" data-id="${id}">Editar</button><button class="sm" data-ra="end" data-id="${id}">Terminar</button><button class="sm" data-ra="rm" data-id="${id}">Eliminar</button>`;
+  // Editar, Terminar y Eliminar quedan escondidos hasta tocar el recurrente
+  const btns = hist ? `<span class="xtra"><button class="sm" data-ra="edit" data-id="${id}">Editar</button><button class="sm" data-ra="rm" data-id="${id}">Eliminar</button></span>`
+    : `${canPay(x) ? `<button class="sm pri" data-ra="reg" data-id="${id}">Marcar como pagado</button>` : ''}${recActive(x) && recDone(x) ? `<button class="sm" data-ra="unreg" data-id="${id}">Marcar pendiente</button>` : ''}<span class="xtra"><button class="sm" data-ra="edit" data-id="${id}">Editar</button><button class="sm" data-ra="end" data-id="${id}">Terminar</button><button class="sm" data-ra="rm" data-id="${id}">Eliminar</button></span>`;
   return `<div class="card" data-card="rec-${id}"><div class="h"><div><b>${esc(x.nombre)}</b><div class="d">${info}${per ? ' · ' + esc(per) : ''}</div>${st ? '<div>' + st + '</div>' : ''}</div><div class="amt">${esc(fmtQ(x.monto))}</div></div><div class="row acts">${btns}</div><div class="slot"></div></div>`;
 }
 function renderRec() {
   const act = recs.filter(x => !x.hasta || x.hasta >= SYM).sort((a, b) => (a.dia || 99) - (b.dia || 99)), old = recs.filter(x => x.hasta && x.hasta < SYM);
   const cur = act.filter(recActive);
   $('recTot').textContent = fmtQ(cur.reduce((s, x) => s + x.monto, 0));
-  $('recList').innerHTML = !loaded ? '<p class="hint">Todavía no hay datos descargados.</p>' : act.length ? act.map(x => recCard(x, false)).join('') : '<p class="hint">Todavía no tienes gastos recurrentes. Agrega tus suscripciones, renta, plan del teléfono, etc.</p>';
+  $('recList').innerHTML = !loaded ? '<p class="hint">Todavía no hay datos descargados.</p>' : act.length ? '<p class="hint" style="margin:0 0 4px">Toca un recurrente para editarlo, terminarlo o eliminarlo.</p>' + act.map(x => recCard(x, false)).join('') : '<p class="hint">Todavía no tienes gastos recurrentes. Agrega tus suscripciones, renta, plan del teléfono, etc.</p>';
   $('recHist').hidden = !old.length; $('recHistSum').textContent = `Terminados (${old.length})`;
   $('recHistList').innerHTML = old.map(x => recCard(x, true)).join('');
   renderCal(); renderAsk();
@@ -958,5 +959,13 @@ $('csSave').addEventListener('click', async () => {
     if (antes) cfg.color[csCat] = antes; else delete cfg.color[csCat]; drawVis();
     const c = csCur, n = csCat; abrirColor(n); csPoner(c); $('csWarn').textContent = 'No se pudo guardar: ' + errMsg(e);
   } finally { busy = false; $('csSave').textContent = 'Guardar'; }
+});
+// tocar un recurrente muestra u oculta sus opciones
+document.addEventListener('click', e => {
+  const c = e.target.closest('.card[data-card^="rec-"]');
+  if (!c || e.target.closest('button, a, input, select, textarea, label, .slot')) return;
+  const was = c.classList.contains('open');
+  document.querySelectorAll('.card[data-card^="rec-"].open').forEach(x => x.classList.remove('open'));
+  c.classList.toggle('open', !was);
 });
 })();
