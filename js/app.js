@@ -5,6 +5,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0');
 const now = new Date(), CY = now.getFullYear(), CM = now.getMonth() + 1, CYM = CY * 100 + CM;
+// mes seleccionado con las flechas (compartido entre Gastos, Ingresos y Visual)
+let SY = CY, SM = CM, SYM = CYM, DIM = new Date(CY, CM, 0).getDate();
 const today = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; };
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const ymLbl = ym => ym ? MESES[ym % 100 - 1] + ' ' + Math.floor(ym / 100) : '';
@@ -165,7 +167,6 @@ function setMode(m, fromEdit) {
   try { localStorage.setItem('gastosMode', m); } catch (e) { /* noop */ }
   if (m === 'v') { setHash(); drawVis(); window.scrollTo(0, 0); return; }
   const G = m === 'g';
-  $('hTitle').textContent = G ? 'Gastos' : 'Ingresos';
   $('dTitle').textContent = G ? 'Escribe o dicta el gasto' : 'Escribe o dicta el ingreso extra';
   $('txt').placeholder = G ? 'Ej.: ayer gasté 350 de luz por transferencia y 120 de gasolina en efectivo' : 'Ej.: gané 200 quetzales ayer por vender un juguete';
   $('fTitle').textContent = G ? 'Nuevo gasto' : 'Nuevo ingreso extra';
@@ -181,29 +182,34 @@ const rowLi = r => { const isIn = tipoDe(r) === 'Ingreso'; return `<li data-id="
 const sortKey = r => r.f.y * 1e6 + r.f.m * 1e4 + r.f.d * 100;
 function modeRows() { return rows.filter(r => (mode === 'i') === (tipoDe(r) === 'Ingreso')).sort((a, b) => sortKey(b) - sortKey(a) || b.n - a.n); }
 function render() {
-  $('mesLbl').textContent = MESES[CM - 1] + ' ' + CY;
-  const mes = rows.filter(r => r.f.y === CY && r.f.m === CM);
+  updNav();
+  const mes = rows.filter(r => r.f.y === SY && r.f.m === SM);
   const extra = mes.filter(r => tipoDe(r) === 'Ingreso').reduce((s, r) => s + r.monto, 0);
   const sal = mes.filter(r => tipoDe(r) !== 'Ingreso').reduce((s, r) => s + r.monto, 0);
-  const fijo = fijoMes(CYM), ing = fijo + extra, saldo = ing - sal, pct = ing > 0 ? sal / ing : 0;
+  const fijo = fijoMes(SYM), ing = fijo + extra, saldo = ing - sal, pct = ing > 0 ? sal / ing : 0;
+  $('bigLbl').textContent = 'Saldo disponible del mes';
+  $('saldo').textContent = fmtQ(saldo); $('saldo').className = 'big' + (saldo < 0 ? ' neg' : '');
   if (mode === 'g') {
-    $('bigLbl').textContent = 'Saldo disponible del mes';
-    $('saldo').textContent = fmtQ(saldo); $('saldo').className = 'big' + (saldo < 0 ? ' neg' : '');
-    $('k1L').textContent = 'Ingreso'; $('kIng').textContent = fmtQ(ing);
     $('k2L').textContent = 'Salidas'; $('kGas').textContent = fmtQ(sal);
     $('k3L').textContent = '% usado'; $('kPct').textContent = ing > 0 ? (pct * 100).toFixed(1) + '%' : '—';
-    $('bar').style.width = Math.min(100, pct * 100) + '%';
   } else {
-    $('bigLbl').textContent = 'Ingresos del mes';
-    $('saldo').textContent = fmtQ(ing); $('saldo').className = 'big';
     $('k1L').textContent = 'Fijos'; $('kIng').textContent = fmtQ(fijo);
     $('k2L').textContent = 'Extra'; $('kGas').textContent = fmtQ(extra);
-    $('k3L').textContent = 'Saldo'; $('kPct').textContent = fmtQ(saldo);
-    $('bar').style.width = (ing > 0 ? Math.min(100, fijo / ing * 100) : 0) + '%';
+    $('k3L').textContent = 'Total ingresos'; $('kPct').textContent = fmtQ(ing);
   }
+  vida(ing, sal);
   if (!loaded) { $('last').innerHTML = '<li class="empty">Todavía no hay datos descargados.</li>'; return; }
-  const list = modeRows().slice(0, 5);
-  $('last').innerHTML = list.length ? list.map(rowLi).join('') : `<li class="empty">${mode === 'i' ? 'Todavía no hay ingresos extra.' : 'Todavía no hay gastos.'}</li>`;
+  const list = modeRows().filter(r => r.f.y === SY && r.f.m === SM).slice(0, 5), mN = MESES[SM - 1] + (SY !== CY ? ' ' + SY : '');
+  $('last').innerHTML = list.length ? list.map(rowLi).join('') : `<li class="empty">${mode === 'i' ? 'No hay ingresos extra en ' + esc(mN) + '.' : 'No hay gastos en ' + esc(mN) + '.'}</li>`;
+}
+// Barra tipo "vida": verde = saldo, anaranjado = salidas, rojo encima = lo que se gastó de más
+function vida(ing, sal) {
+  let s = 0, g = 0, d = 0;
+  if (ing > 0) { g = Math.min(sal, ing) / ing * 100; s = 100 - g; d = sal > ing ? Math.min(100, (sal - ing) / ing * 100) : 0; }
+  else if (sal > 0) d = 100;
+  $('hpS').style.width = s + '%'; $('hpG').style.width = g + '%'; $('hpD').style.width = d + '%';
+  const mb = $('miniBar').querySelectorAll('i'); mb[0].style.width = s + '%'; mb[1].style.width = g + '%'; mb[2].style.width = d + '%';
+  $('hpBar').setAttribute('aria-label', `Saldo ${s.toFixed(0)}%, salidas ${g.toFixed(0)}%${d ? `, gastado de más ${d.toFixed(0)}%` : ''}`);
 }
 
 // ------------------------------------------------------------ ingresos fijos
@@ -215,8 +221,8 @@ function incCard(x, hist) {
   return `<div class="card" data-card="inc-${id}"><div class="h"><div><b>${esc(x.nombre)}</b><div class="d">${esc(per)}${x.notas ? ' · ' + esc(x.notas) : ''}</div></div><div class="amt">${esc(fmtQ(x.monto))}</div></div><div class="row acts">${btns}</div><div class="slot"></div></div>`;
 }
 function renderInc() {
-  const act = incs.filter(x => !x.hasta || x.hasta >= CYM), old = incs.filter(x => x.hasta && x.hasta < CYM);
-  $('fijoTot').textContent = fmtQ(fijoMes(CYM));
+  const act = incs.filter(x => !x.hasta || x.hasta >= SYM), old = incs.filter(x => x.hasta && x.hasta < SYM);
+  $('fijoTot').textContent = fmtQ(fijoMes(SYM));
   $('incList').innerHTML = !loaded ? '<p class="hint">Todavía no hay datos descargados.</p>' : act.length ? act.map(x => incCard(x, false)).join('') : '<p class="hint">No tienes ingresos fijos activos.</p>';
   $('histBox').hidden = !old.length; $('histSum').textContent = `Historial (${old.length})`;
   $('incHistList').innerHTML = old.map(x => incCard(x, true)).join('');
@@ -275,16 +281,15 @@ function setSub(s, silent) {
   if (!silent) { setHash(); if (sub === 'r') { panel(null); rmsg(''); } }
 }
 const recKey = x => 'Recurrente: ' + x.nombre;
-const recRows = x => rows.filter(r => r.f.y === CY && r.f.m === CM && String(r.not || '').trim() === recKey(x));
+const recRows = x => rows.filter(r => r.f.y === SY && r.f.m === SM && String(r.not || '').trim() === recKey(x));
 const recDone = x => recRows(x).length > 0;
-const DIM = new Date(CY, CM, 0).getDate();
 const recDay = x => x.dia ? Math.min(x.dia, DIM) : 1;
-const recActive = x => x.desde <= CYM && (!x.hasta || x.hasta >= CYM);
-function recState(x) { if (!recActive(x)) return ''; if (recDone(x)) return 'pagado'; if (!x.dia) return 'sinf'; const td = new Date().getDate(), d = recDay(x); return d === td ? 'hoy' : d < td ? 'nopag' : 'prox'; }
+const recActive = x => x.desde <= SYM && (!x.hasta || x.hasta >= SYM);
+function recState(x) { if (!recActive(x)) return ''; if (recDone(x)) return 'pagado'; if (SYM < CYM) return 'nopag'; if (SYM > CYM) return 'prox'; if (!x.dia) return 'sinf'; const td = new Date().getDate(), d = recDay(x); return d === td ? 'hoy' : d < td ? 'nopag' : 'prox'; }
 const canPay = x => ['hoy', 'nopag', 'sinf'].includes(recState(x));
 function recCard(x, hist) {
   const info = [x.dia ? `Día ${x.dia}` : 'Sin día fijo', x.cat, x.sub, x.met].filter(Boolean).map(esc).join(' · ');
-  const per = x.desde > CYM ? `Empieza en ${ymLbl(x.desde)}` : x.hasta ? `Hasta ${ymLbl(x.hasta)}` : '';
+  const per = x.desde > SYM ? `Empieza en ${ymLbl(x.desde)}` : x.hasta ? `Hasta ${ymLbl(x.hasta)}` : '';
   const id = esc(x.id);
   let st = '';
   if (!hist) { const s = recState(x); st = { pagado: '<span class="ok">✓ Pagado este mes</span>', hoy: '<span class="due">Se cobra hoy</span>', nopag: `<span class="due">No pagado · venció el día ${recDay(x)}</span>`, prox: `<span class="hint" style="margin:0">Próximo · día ${recDay(x)}</span>`, sinf: '<span class="hint" style="margin:0">Pendiente este mes (sin día fijo)</span>' }[s] || ''; }
@@ -293,7 +298,7 @@ function recCard(x, hist) {
   return `<div class="card" data-card="rec-${id}"><div class="h"><div><b>${esc(x.nombre)}</b><div class="d">${info}${per ? ' · ' + esc(per) : ''}</div>${st ? '<div>' + st + '</div>' : ''}</div><div class="amt">${esc(fmtQ(x.monto))}</div></div><div class="row acts">${btns}</div><div class="slot"></div></div>`;
 }
 function renderRec() {
-  const act = recs.filter(x => !x.hasta || x.hasta >= CYM).sort((a, b) => (a.dia || 99) - (b.dia || 99)), old = recs.filter(x => x.hasta && x.hasta < CYM);
+  const act = recs.filter(x => !x.hasta || x.hasta >= SYM).sort((a, b) => (a.dia || 99) - (b.dia || 99)), old = recs.filter(x => x.hasta && x.hasta < SYM);
   const cur = act.filter(recActive);
   $('recTot').textContent = fmtQ(cur.reduce((s, x) => s + x.monto, 0));
   $('recList').innerHTML = !loaded ? '<p class="hint">Todavía no hay datos descargados.</p>' : act.length ? act.map(x => recCard(x, false)).join('') : '<p class="hint">Todavía no tienes gastos recurrentes. Agrega tus suscripciones, renta, plan del teléfono, etc.</p>';
@@ -304,8 +309,8 @@ function renderRec() {
   pb.hidden = !cur.length;
   if (cur.length) {
     const np = pend.filter(x => recState(x) === 'nopag').length;
-    pb.innerHTML = pend.length ? `<b>${pend.length} de ${cur.length}</b> gastos recurrentes pendientes en ${esc(MESES[CM - 1])}${np ? ` · <span class="due">${np} no pagado${np > 1 ? 's' : ''}</span>` : ''}.`
-      : `<span class="ok">✓ Todos los recurrentes de ${esc(MESES[CM - 1])} están pagados.</span>`;
+    pb.innerHTML = pend.length ? `<b>${pend.length} de ${cur.length}</b> gastos recurrentes pendientes en ${esc(MESES[SM - 1])}${np ? ` · <span class="due">${np} no pagado${np > 1 ? 's' : ''}</span>` : ''}.`
+      : `<span class="ok">✓ Todos los recurrentes de ${esc(MESES[SM - 1])} están pagados.</span>`;
   }
 }
 const optHtml = (list, cur, blank) => (blank ? '<option value="">—</option>' : '') + list.map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
@@ -332,8 +337,8 @@ function openRec(act, id, day) {
   if (act === 'add') { const box = $('addRecPanel'); box.dataset.kind = 'rec'; box.dataset.act = 'add'; panel(box, offNote() + recForm(day ? { dia: day } : null) + `<div style="margin-top:10px">${btnsHtml('Agregar')}</div>`); return; }
   const x = recs.find(i => i.id === id); if (!x) return; const slot = cardSlot('rec-' + id); if (!slot) return; slot.dataset.kind = 'rec'; slot.dataset.act = act; slot.dataset.id = id;
   if (act === 'edit') panel(slot, `${offNote()}<p>Los cambios aplican a los meses que registres de aquí en adelante; lo ya registrado no cambia.${recDone(x) ? ' Si cambias el nombre, el registro de este mes seguirá con el nombre anterior.' : ''}</p>` + recForm(x) + `<div style="margin-top:10px">${btnsHtml('Guardar cambios')}</div>`);
-  if (act === 'reg') { const d = recDay(x); panel(slot, `<p>Se marca como pagado y se agrega como gasto de ${esc(MESES[CM - 1])}. Funciona sin internet.${x.dia ? '' : ' No tiene día fijo: se guarda con fecha del día 1, puedes cambiarla.'}</p><div class="grid"><label><span>Monto (Q)</span><input data-k="monto" inputmode="decimal" value="${x.monto}"></label><label><span>Fecha</span><input type="date" data-k="fecha" value="${CY}-${pad(CM)}-${pad(d)}"></label></div><div style="margin-top:10px">${btnsHtml('Marcar como pagado')}</div>`); }
-  if (act === 'unreg') { const rr = recRows(x); panel(slot, `<p>Se borrará ${rr.length > 1 ? 'los ' + rr.length + ' registros' : 'el registro'} de ${esc(MESES[CM - 1])} (${rr.map(r => esc(fmtQ(r.monto)) + ' del ' + r.f.d).join(', ')}) y "${esc(x.nombre)}" volverá a quedar pendiente.</p>${btnsHtml('Sí, marcar pendiente')}`); }
+  if (act === 'reg') { const d = recDay(x); panel(slot, `<p>Se marca como pagado y se agrega como gasto de ${esc(MESES[SM - 1])}. Funciona sin internet.${x.dia ? '' : ' No tiene día fijo: se guarda con fecha del día 1, puedes cambiarla.'}</p><div class="grid"><label><span>Monto (Q)</span><input data-k="monto" inputmode="decimal" value="${x.monto}"></label><label><span>Fecha</span><input type="date" data-k="fecha" value="${SY}-${pad(SM)}-${pad(d)}"></label></div><div style="margin-top:10px">${btnsHtml('Marcar como pagado')}</div>`); }
+  if (act === 'unreg') { const rr = recRows(x); panel(slot, `<p>Se borrará ${rr.length > 1 ? 'los ' + rr.length + ' registros' : 'el registro'} de ${esc(MESES[SM - 1])} (${rr.map(r => esc(fmtQ(r.monto)) + ' del ' + r.f.d).join(', ')}) y "${esc(x.nombre)}" volverá a quedar pendiente.</p>${btnsHtml('Sí, marcar pendiente')}`); }
   if (act === 'end') panel(slot, `${offNote()}<p>Elige el último mes en que pagaste este gasto. Después ya no aparecerá como pendiente.</p><label><span>Último mes</span><input type="month" data-k="hasta" value="${ymStr(CYM)}"></label><div style="margin-top:10px">${btnsHtml('Terminar')}</div>`);
   if (act === 'rm') panel(slot, `${offNote()}<p>¿Eliminar "${esc(x.nombre)}" de tus recurrentes? Lo que ya registraste en meses anteriores se queda.</p>${btnsHtml('Sí, eliminar')}`);
 }
@@ -533,7 +538,7 @@ $('hAnio').addEventListener('change', () => { hY = +$('hAnio').value; hIdx = 0; 
 $('wChips').addEventListener('click', e => { const b = e.target.closest('[data-wk]'); if (!b) return; hIdx = +b.dataset.wk; renderHist(); });
 $('wPrev').addEventListener('click', () => { hIdx++; renderHist(); $('hist').scrollTop = 0; });
 $('wNext').addEventListener('click', () => { hIdx--; renderHist(); $('hist').scrollTop = 0; });
-$('openHist').addEventListener('click', () => { hM = CM; hY = CY; hIdx = 0; renderHist(); abrir('hist'); });
+$('openHist').addEventListener('click', () => { hM = SM; hY = SY; hIdx = 0; renderHist(); abrir('hist'); });
 $('closeHist').addEventListener('click', () => cerrar('hist'));
 $('histWeeks').addEventListener('click', e => { if (e.target.closest('[data-edit]')) cerrar('hist'); listClick(e); });
 
@@ -547,7 +552,7 @@ const snKey = x => `snz:${today()}:${x.nombre}`;
 const snoozed = x => { try { return localStorage.getItem(snKey(x)) === '1'; } catch (e) { return snSet.has(snKey(x)); } };
 function askList() { return recs.filter(x => recState(x) === 'hoy' && !snoozed(x)); }
 function renderAsk() {
-  const L = loaded ? askList() : [], sec = $('askSec'); sec.hidden = !L.length; if (!L.length) { askOther = false; return; }
+  const L = loaded && SYM === CYM ? askList() : [], sec = $('askSec'); /* la pregunta de cobro es solo del mes actual */ sec.hidden = !L.length; if (!L.length) { askOther = false; return; }
   const x = L[0], d = recDay(x), id = esc(x.id);
   $('askBox').innerHTML = `${L.length > 1 ? `<div class="cnt">${L.length} cobros hoy</div>` : ''}
   <p class="q">¿Ya te cobraron ${esc(x.nombre)} hoy?</p>
@@ -579,15 +584,15 @@ const recSt = x => ({ pagado: 'ok', nopag: 'due', hoy: 'due' }[recState(x)] || '
 function renderCal() {
   const cur = recs.filter(recActive), box = $('recCal');
   if (!recs.length) { box.innerHTML = ''; $('calDay').innerHTML = ''; return; }
-  const first = (new Date(CY, CM - 1, 1).getDay() + 6) % 7, tdy = new Date().getDate();
+  const first = (new Date(SY, SM - 1, 1).getDay() + 6) % 7, tdy = SYM === CYM ? new Date().getDate() : 0;
   const byDay = {}; cur.filter(x => x.dia).forEach(x => { const d = recDay(x); (byDay[d] = byDay[d] || []).push(x); });
   let cells = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(w => `<div class="wd">${w}</div>`).join('') + '<div></div>'.repeat(first);
   for (let d = 1; d <= DIM; d++) {
     const it = byDay[d] || [], tot = it.reduce((s, x) => s + x.monto, 0);
-    cells += `<button data-cal="${d}" class="${d === tdy ? 'td ' : ''}${calSel === d ? 'sel' : ''}" aria-label="${d} de ${MESES[CM - 1]}${it.length ? ', ' + it.length + ' cobro' + (it.length > 1 ? 's' : '') : ''}">${d}${it.length ? `<span class="dots">${it.slice(0, 4).map(x => `<i class="${recSt(x)}"></i>`).join('')}</span><small>${esc('Q' + Math.round(tot).toLocaleString('en-US'))}</small>` : ''}</button>`;
+    cells += `<button data-cal="${d}" class="${d === tdy ? 'td ' : ''}${calSel === d ? 'sel' : ''}" aria-label="${d} de ${MESES[SM - 1]}${it.length ? ', ' + it.length + ' cobro' + (it.length > 1 ? 's' : '') : ''}">${d}${it.length ? `<span class="dots">${it.slice(0, 4).map(x => `<i class="${recSt(x)}"></i>`).join('')}</span><small>${esc('Q' + Math.round(tot).toLocaleString('en-US'))}</small>` : ''}</button>`;
   }
   const nf = cur.filter(x => !x.dia);
-  box.innerHTML = `<div class="ch"><b>${esc(MESES[CM - 1].replace(/^./, c => c.toUpperCase()))} ${CY}</b><span class="hint" style="margin:0">Toca un día para ver o programar</span></div><div class="cgrid">${cells}</div>
+  box.innerHTML = `<div class="ch"><b>${esc(MESES[SM - 1].replace(/^./, c => c.toUpperCase()))} ${SY}</b><span class="hint" style="margin:0">Toca un día para ver o programar</span></div><div class="cgrid">${cells}</div>
   ${nf.length ? `<div class="nofix"><b>Sin día fijo este mes</b>${nf.map(x => `<span class="chip"><i class="${recDone(x) ? 'ok' : ''}"></i>${esc(x.nombre)} · ${esc(fmtQ(x.monto))}</span>`).join('')}</div>` : ''}
   <div class="legend">Estado:<i style="background:var(--pos)"></i>pagado<i style="background:var(--acc)"></i>hoy o no pagado<i style="background:var(--mut)"></i>próximo</div>`;
   renderCalDay();
@@ -595,7 +600,7 @@ function renderCal() {
 function renderCalDay() {
   const p = $('calDay'); if (!calSel) { p.innerHTML = ''; return; }
   const it = recs.filter(x => recActive(x) && x.dia && recDay(x) === calSel);
-  p.innerHTML = `<div class="dayp"><div class="row" style="justify-content:space-between"><b>${calSel} de ${esc(MESES[CM - 1])}</b><button class="sm" data-calx>Cerrar</button></div>
+  p.innerHTML = `<div class="dayp"><div class="row" style="justify-content:space-between"><b>${calSel} de ${esc(MESES[SM - 1])}</b><button class="sm" data-calx>Cerrar</button></div>
   ${it.length ? it.map(x => `<div class="it"><div>${esc(x.nombre)}<div class="hint" style="margin:0">${esc(fmtQ(x.monto))} · ${({ pagado: '✓ pagado', hoy: 'se cobra hoy', nopag: 'no pagado', prox: 'próximo' })[recState(x)] || ''}</div></div><div class="row">${recDone(x) ? `<button class="sm" data-calun="${esc(x.id)}">Marcar pendiente</button>` : canPay(x) ? `<button class="sm pri" data-calreg="${esc(x.id)}">Marcar como pagado</button>` : ''}<button class="sm" data-caled="${esc(x.id)}">Editar</button></div></div>`).join('') : '<p class="hint">No tienes cobros programados este día.</p>'}
   <div class="row" style="margin-top:10px"><button class="sm" data-caladd="${calSel}">Programar un recurrente el día ${calSel}</button></div></div>`;
 }
@@ -610,7 +615,7 @@ document.addEventListener('click', e => {
 });
 
 // ------------------------------------------------------------ Visual (Sankey)
-let vYM = CYM;
+let vYM = CYM; // mismo que SYM
 const CATC = { 'Gastos sociales': '#e8879e', 'Servicios': '#d9a93b', 'Inversiones': '#2f9e6b', 'Deudas': '#c94f4f', 'Otros gastos': '#5fa8d3' };
 const PAL = ['#8f7bd6', '#f08a4b', '#6cc3b9', '#b0855a', '#d46fb4', '#7f9c3a'];
 const C_IN = '#22a05a', C_FREE = '#8fd4a8', C_GAP = '#ff4a1c';
@@ -633,9 +638,7 @@ function visData(ym) {
 }
 function drawVis() {
   if (mode !== 'v') return;
-  const mn = minYM(); if (vYM < mn) vYM = mn; if (vYM > CYM) vYM = CYM;
-  $('vMes').textContent = ymLbl(vYM).replace(/^./, c => c.toUpperCase());
-  $('vPrev').disabled = vYM <= mn; $('vNext').disabled = vYM >= CYM;
+  updNav();
   const svg = $('sk');
   if (!loaded) { svg.innerHTML = ''; $('vHead').textContent = 'Todavía no hay datos descargados.'; return; }
   const d = visData(vYM), mesN = MESES[vYM % 100 - 1];
@@ -671,8 +674,21 @@ function drawVis() {
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.style.minWidth = compact ? '0' : W + 'px'; svg.classList.toggle('cmp', compact); svg.innerHTML = out;
   $('vTab').innerHTML = d.cats.map(c => `<tr><td><i style="background:${c.col}"></i>${esc(c.name)}</td><td>${esc(fmtQ(c.val))}</td><td>${d.tin > 0 ? (c.val / d.tin * 100).toFixed(1) + '%' : '—'}</td></tr>`).join('');
 }
-$('vPrev').addEventListener('click', () => { vYM = vYM % 100 === 1 ? (Math.floor(vYM / 100) - 1) * 100 + 12 : vYM - 1; drawVis(); });
-$('vNext').addEventListener('click', () => { vYM = nextYM(vYM); drawVis(); });
+// selector de mes compartido (fijo arriba en las tres pestañas)
+function updNav() {
+  const mn = minYM(); if (vYM < mn) vYM = mn; if (vYM > CYM) vYM = CYM;
+  if (vYM !== SYM) { SYM = vYM; SY = Math.floor(vYM / 100); SM = vYM % 100; DIM = new Date(SY, SM, 0).getDate(); }
+  $('vMes').textContent = ymLbl(vYM).replace(/^./, c => c.toUpperCase());
+  $('vPrev').disabled = vYM <= mn; $('vNext').disabled = vYM >= CYM;
+}
+function irMes(ym) {
+  vYM = ym; updNav(); calSel = null;
+  if (mode === 'v') drawVis(); else { render(); renderInc(); renderRec(); }
+}
+$('vPrev').addEventListener('click', () => irMes(vYM % 100 === 1 ? (Math.floor(vYM / 100) - 1) * 100 + 12 : vYM - 1));
+$('vNext').addEventListener('click', () => irMes(nextYM(vYM)));
+// al bajar, el saldo se minimiza a una barra delgada fija arriba
+if (window.IntersectionObserver) new IntersectionObserver(([e]) => { document.body.classList.toggle('mini', !e.isIntersecting && e.boundingClientRect.top < 0); }, { rootMargin: `-${Math.round($('ring').getBoundingClientRect().height + 80)}px 0px 0px 0px` }).observe($('hpBar'));
 if (window.ResizeObserver) { let vW = 0; new ResizeObserver(() => { const w = $('visSec').clientWidth; if (mode === 'v' && Math.abs(w - vW) > 8) { vW = w; drawVis(); } }).observe($('visSec')); }
 
 // ------------------------------------------------------------ formulario de movimiento

@@ -27,13 +27,14 @@
   </div></div>
   <button class="syncb" id="syncBtn" aria-label="Sincronizar ahora" title="Sincronizar ahora"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg></button>
 </div>
+<div class="wrap vnav"><button id="vPrev" aria-label="Mes anterior">‹</button><h2 id="vMes">—</h2><button id="vNext" aria-label="Mes siguiente">›</button></div>
+<div class="wrap minibar" id="miniBar" aria-hidden="true"><div class="hp thin"><i class="s"></i><i class="g"></i><i class="d"></i></div></div>
 <div class="vh" role="status" aria-live="polite"><span id="sDot"></span><span id="sTxt">Cargando…</span></div><div id="sErr" class="serr wrap" role="alert" hidden></div></nav>
 <header class="band top"><div class="wrap">
-  <div class="row" style="justify-content:space-between"><h1 style="font-size:34px" id="hTitle">Gastos</h1><span class="eyebrow" id="mesLbl"></span></div>
-  <p class="eyebrow" style="margin:14px 0 0" id="bigLbl">Saldo disponible del mes</p>
+  <p class="eyebrow" style="margin:0" id="bigLbl">Saldo disponible del mes</p>
   <div class="big" id="saldo">Q —</div>
-  <div class="mass" aria-hidden="true"><i id="bar"></i></div>
-  <div class="kp"><div><span id="k1L">Ingreso</span><b id="kIng">—</b></div><div><span id="k2L">Salidas</span><b id="kGas">—</b></div><div><span id="k3L">% usado</span><b id="kPct">—</b></div></div>
+  <div class="hp" id="hpBar" role="img" aria-label="Saldo y salidas del mes"><i class="s" id="hpS"></i><i class="g" id="hpG"></i><i class="d" id="hpD"></i></div>
+  <div class="kp"><div id="k1"><span id="k1L">Fijos</span><b id="kIng">—</b></div><div><span id="k2L">Salidas</span><b id="kGas">—</b></div><div><span id="k3L">% usado</span><b id="kPct">—</b></div></div>
   <div id="conn">Cargando tus datos…</div>
 </div></header>
 
@@ -90,7 +91,6 @@
 
 
 <section class="band" id="visSec" data-view="v"><div class="wrap" style="max-width:1100px">
-  <div class="vnav"><button id="vPrev" aria-label="Mes anterior">‹</button><h2 id="vMes">—</h2><button id="vNext" aria-label="Mes siguiente">›</button></div>
   <p class="vhead" id="vHead">Cargando…</p>
   <div class="vk"><div>Entró<b id="vIn">—</b></div><div>Salió<b id="vOut">—</b></div><div>Quedó<b id="vBal">—</b></div></div>
   <div class="vfig"><svg id="sk" role="img" aria-label="Diagrama de flujo de ingresos y gastos del mes"></svg></div>
@@ -144,7 +144,7 @@
 </div>
 <footer class="band" style="padding-top:0"><div class="wrap">
   <div class="row"><button class="sm" id="openSet">Ajustes de conexión</button></div>
-  <p style="margin:10px 0 0">Mis Gastos · versión 1.2.0</p>
+  <p style="margin:10px 0 0">Mis Gastos · versión 1.3.0</p>
 </div></footer>
 <script src="js/db.js"></script>
 <script src="js/sync.js"></script>
