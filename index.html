@@ -20,6 +20,7 @@
 <body data-mode="g" data-sub="n" data-isub="f">
 <noscript>Activa JavaScript para usar Mis Gastos.</noscript>
 <nav class="tabs" aria-label="Vista"><div class="wrap tabrow">
+  <button class="menub" id="menuBtn" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div class="ring" id="ring" data-s="ok"><svg class="cometa" id="cometa" aria-hidden="true"></svg><div class="tabset" role="tablist">
     <button role="tab" id="tabG" aria-selected="true" data-mode="g">Gastos</button>
     <button role="tab" id="tabI" aria-selected="false" data-mode="i">Ingresos</button>
@@ -35,7 +36,6 @@
   <div class="big" id="saldo">Q —</div>
   <div class="hp" id="hpBar" role="img" aria-label="Saldo y salidas del mes"><i class="s" id="hpS"></i><i class="g" id="hpG"></i><i class="d" id="hpD"></i></div>
   <div class="kp"><div id="k1"><span id="k1L">Fijos</span><b id="kIng">—</b></div><div><span id="k2L">Salidas</span><b id="kGas">—</b></div><div><span id="k3L">% usado</span><b id="kPct">—</b></div></div>
-  <div id="conn">Cargando tus datos…</div>
 </div></header>
 
 <section class="band sub" id="isubSec" data-view="i"><div class="wrap" role="tablist" aria-label="Tipo de ingreso">
@@ -112,6 +112,19 @@
   <p class="hint" style="margin:0 0 10px">Toca un movimiento para editarlo o borrarlo.</p>
   <ul class="list" id="last"><li class="empty">Cargando…</li></ul>
 </div></section>
+<div id="menu" class="side" role="dialog" aria-modal="true" aria-label="Menú" hidden>
+  <div class="sidep"><div class="sideh"><b>Mis Gastos</b><button class="menub" id="menuClose" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <nav class="sidel"><button id="goInfo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>Info</button></nav></div>
+  <div class="sideb" id="menuBg"></div>
+</div>
+<div id="info" class="ovl" role="dialog" aria-modal="true" aria-labelledby="infoTitle" hidden>
+  <div class="hh"><div class="wrap"><h2 id="infoTitle">Info</h2><button id="closeInfo" class="sm">Cerrar</button></div></div>
+  <div class="band" style="padding-top:8px"><div class="wrap">
+    <div class="icard"><span>Última sincronización</span><b id="conn">Cargando tus datos…</b></div>
+    <div class="icard"><span>Conexión con tu hoja</span><button class="sm" id="openSet">Ajustes de conexión</button></div>
+    <p class="hint" id="infoVer" style="margin-top:14px">Mis Gastos · versión 1.5.0</p>
+  </div></div>
+</div>
 <div id="hist" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden>
   <div class="hh"><div class="wrap"><h2 id="histTitle">Historial de gastos</h2><button id="closeHist" class="sm">Cerrar</button></div></div>
   <div class="band" style="padding-top:4px"><div class="wrap"><div class="hf"><label><span>Mes</span><select id="hMes"></select></label><label><span>Año</span><select id="hAnio"></select></label></div>
@@ -143,8 +156,7 @@
   </div></div>
 </div>
 <footer class="band" style="padding-top:0"><div class="wrap">
-  <div class="row"><button class="sm" id="openSet">Ajustes de conexión</button></div>
-  <p style="margin:10px 0 0">Mis Gastos · versión 1.4.0</p>
+  <p style="margin:10px 0 0">Mis Gastos · versión 1.5.0</p>
 </div></footer>
 <script src="js/db.js"></script>
 <script src="js/sync.js"></script>

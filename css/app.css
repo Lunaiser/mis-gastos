@@ -227,3 +227,17 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .serr b{display:block;color:#fff;margin-bottom:4px}.serr ul{margin:4px 0 0;padding-left:18px}.serr li{margin:2px 0}
 @media (prefers-color-scheme: light){.serr{background:#fff1ec;border-color:#f3b4a3;color:#7a1d05}.serr b{color:#5a1200}}
 .tabs .vnav button{border:1.5px solid var(--ink);border-radius:10px;min-height:40px;font-size:22px;padding:0}
+
+.tabs .menub,.side .menub{flex:none;width:40px;min-height:0;padding:0;border:0!important;background:transparent;color:var(--ink);display:flex;align-items:center;justify-content:center;border-radius:10px}
+.menub svg{width:30px;height:30px}
+.tabs .tabset button{font-size:16px}
+.side{position:fixed;inset:0;z-index:30;display:flex}.side[hidden]{display:none}
+.sidep{width:min(78vw,300px);height:100%;background:var(--bg);border-right:1px solid var(--line);padding:max(14px,env(safe-area-inset-top)) 14px 14px;animation:entra .2s ease-out;overflow-y:auto}
+.sideb{flex:1;background:rgba(0,0,0,.55)}
+.sideh{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.sideh b{font-size:20px}
+.sidel button{width:100%;display:flex;align-items:center;gap:12px;justify-content:flex-start;border:0;border-radius:10px;min-height:52px;padding:0 12px;font-size:17px}
+.sidel button:active{background:var(--line)}.sidel svg{width:24px;height:24px}
+@keyframes entra{from{transform:translateX(-100%)}to{transform:none}}
+.icard{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.icard span{color:var(--mut)}.icard b{text-align:right}
+.icard #conn{color:var(--ink);font-size:16px;margin:0;white-space:nowrap}

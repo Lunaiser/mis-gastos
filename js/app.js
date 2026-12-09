@@ -139,7 +139,7 @@ function renderStatus() {
   const b = $('syncBtn'); b.className = 'syncb' + (c === 'run' ? ' run' : s === 'err' ? ' err' : s === 'off' ? ' off' : '');
   b.disabled = st.subiendo || !navigator.onLine || !API.conf;
   b.setAttribute('aria-label', s === 'err' ? 'Reintentar sincronización' : 'Sincronizar ahora'); b.title = t;
-  $('conn').textContent = st.ultimo ? `Última sincronización: ${hora(st.ultimo)}` : (loaded ? 'Datos guardados en el teléfono.' : 'Cargando tus datos…');
+  $('conn').textContent = st.ultimo ? `${new Date(st.ultimo).toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${hora(st.ultimo)}` : (loaded ? 'Aún no, datos guardados en el teléfono' : 'Cargando…');
   $('recUpd').textContent = st.ultimo ? `Actualizado ${hora(st.ultimo)}` : '';
   vozDisponible();
 }
@@ -492,12 +492,12 @@ function abrir(id) {
 }
 function cerrar(id, porAtras) {
   if ($(id).hidden) return;
-  $(id).hidden = true; if (['hist', 'ed', 'setup'].every(k => $(k).hidden)) document.body.classList.remove('noscroll');
+  $(id).hidden = true; if (['hist', 'ed', 'setup', 'menu', 'info'].every(k => $(k).hidden)) document.body.classList.remove('noscroll');
   if (!porAtras && history.state && history.state.ov === id) { ignorarAtras++; history.back(); }
 }
 window.addEventListener('popstate', () => {
   if (ignorarAtras) { ignorarAtras--; return; }
-  const top = ['setup', 'ed', 'hist'].find(k => !$(k).hidden);
+  const top = ['setup', 'ed', 'info', 'hist', 'menu'].find(k => !$(k).hidden);
   if (!top) return;
   if (top === 'setup' && !API.conf) { try { history.pushState({ ov: 'setup' }, '', location.href); } catch (e) { /* noop */ } return; } // primera conexión: no se puede salir
   if (top === 'ed') closeEd(true); else cerrar(top, true);
@@ -834,6 +834,17 @@ $('setForm').addEventListener('submit', async e => {
   $('setBtn').disabled = false;
 });
 $('syncBtn').addEventListener('click', () => Sync.ahora(true));
+// menú lateral
+$('menuBtn').addEventListener('click', () => { abrir('menu'); $('menuBtn').setAttribute('aria-expanded', 'true'); });
+const cerrarMenu = () => { cerrar('menu'); $('menuBtn').setAttribute('aria-expanded', 'false'); };
+$('menuClose').addEventListener('click', cerrarMenu); $('menuBg').addEventListener('click', cerrarMenu);
+$('goInfo').addEventListener('click', () => {
+  // el menú se cambia por Info en el mismo paso del historial (Atrás cierra Info)
+  $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false');
+  $('info').hidden = false; $('info').scrollTop = 0;
+  try { history.replaceState({ ov: 'info' }, '', location.href); } catch (e) { /* noop */ }
+});
+$('closeInfo').addEventListener('click', () => cerrar('info'));
 // tocar el estado muestra el mensaje completo
 $('reload').addEventListener('click', () => Sync.ahora(true));
 
@@ -869,7 +880,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   let recargando = false;
   const aplicar = () => {
     if (recargando) return;
-    const ocupado = busy || editing || $('fMonto').value.trim() || $('txt').value.trim() || !['hist', 'ed'].every(k => $(k).hidden);
+    const ocupado = busy || editing || $('fMonto').value.trim() || $('txt').value.trim() || !['hist', 'ed', 'menu', 'info'].every(k => $(k).hidden);
     if (!ocupado) { recargando = true; location.reload(); return; }
     msg('Hay una versión nueva de la app. Se aplicará cuando termines lo que estás haciendo.');
     setTimeout(aplicar, 5000);
