@@ -21,7 +21,7 @@ const fail = m => { throw { code: '_msg', m }; };
 const errMsg = e => e && e.code === '_msg' ? e.m : textoError(e);
 
 let snap = null, cola = [], loaded = false;
-let recs = [], sub = 'n', isub = 'f', mode = 'g', cfg = { cats: [], tipo: {}, subs: {}, pagos: [], catSlots: [] }, rows = [], incs = [], queue = [], busy = false, editing = null;
+let recs = [], sub = 'n', isub = 'f', mode = 'g', cfg = { cats: [], tipo: {}, subs: {}, pagos: [], catSlots: [], color: {} }, rows = [], incs = [], queue = [], busy = false, editing = null;
 
 function msg(t, err) { const m = $('msg'); m.textContent = t || ''; m.className = err ? 'err' : ''; }
 function imsg(t, err) { const m = $('incMsg'); m.textContent = t || ''; m.className = err ? 'err' : ''; }
@@ -31,10 +31,10 @@ function emsg(t, err) { const m = $('edMsg'); m.textContent = t || ''; m.classNa
 // ------------------------------------------------------------ datos locales
 function rebuild() {
   const s = snap || { categorias: [], metodos: [], registro: [], fijos: [], recurrentes: [] };
-  cfg = { cats: [], tipo: {}, subs: {}, pagos: [], catSlots: [] };
+  cfg = { cats: [], tipo: {}, subs: {}, pagos: [], catSlots: [], color: {} };
   (s.categorias || []).forEach(c => {
     cfg.catSlots.push(c.nombre || '');
-    if (c.nombre) { cfg.cats.push(c.nombre); cfg.tipo[c.nombre] = c.tipo; cfg.subs[c.nombre] = (c.subs || []).filter(Boolean); }
+    if (c.nombre) { cfg.cats.push(c.nombre); cfg.tipo[c.nombre] = c.tipo; if (c.color) cfg.color[c.nombre] = c.color; cfg.subs[c.nombre] = (c.subs || []).filter(Boolean); }
   });
   cfg.pagos = (s.metodos || []).filter(Boolean);
   // n = orden en que se capturó (la hoja guarda en orden de llegada); sirve para mostrar lo más reciente primero
@@ -492,12 +492,12 @@ function abrir(id) {
 }
 function cerrar(id, porAtras) {
   if ($(id).hidden) return;
-  $(id).hidden = true; if (['hist', 'ed', 'setup', 'menu', 'info'].every(k => $(k).hidden)) document.body.classList.remove('noscroll');
+  $(id).hidden = true; if (['hist', 'ed', 'setup', 'menu', 'info', 'colorSheet'].every(k => $(k).hidden)) document.body.classList.remove('noscroll');
   if (!porAtras && history.state && history.state.ov === id) { ignorarAtras++; history.back(); }
 }
 window.addEventListener('popstate', () => {
   if (ignorarAtras) { ignorarAtras--; return; }
-  const top = ['setup', 'ed', 'info', 'hist', 'menu'].find(k => !$(k).hidden);
+  const top = ['setup', 'colorSheet', 'ed', 'info', 'hist', 'menu'].find(k => !$(k).hidden);
   if (!top) return;
   if (top === 'setup' && !API.conf) { try { history.pushState({ ov: 'setup' }, '', location.href); } catch (e) { /* noop */ } return; } // primera conexión: no se puede salir
   if (top === 'ed') closeEd(true); else cerrar(top, true);
@@ -627,7 +627,8 @@ let vYM = CYM; // mismo que SYM
 const CATC = { 'Gastos sociales': '#e8879e', 'Servicios': '#d9a93b', 'Inversiones': '#2f9e6b', 'Deudas': '#c94f4f', 'Otros gastos': '#5fa8d3' };
 const PAL = ['#8f7bd6', '#f08a4b', '#6cc3b9', '#b0855a', '#d46fb4', '#7f9c3a'];
 const C_IN = '#22a05a', C_FREE = '#8fd4a8', C_GAP = '#ff4a1c';
-const catColor = c => CATC[c] || PAL[Math.max(0, cfg.cats.indexOf(c)) % PAL.length];
+const colorAuto = c => CATC[c] || PAL[Math.max(0, cfg.cats.indexOf(c)) % PAL.length];
+const catColor = c => cfg.color[c] || colorAuto(c);
 function minYM() { let m = CYM; rows.forEach(r => { const v = r.f.y * 100 + r.f.m; if (v < m) m = v; }); incs.forEach(x => { if (x.desde < m) m = x.desde; }); return m; }
 const nextYM = ym => ym % 100 === 12 ? (Math.floor(ym / 100) + 1) * 100 + 1 : ym + 1;
 function visData(ym) {
@@ -680,7 +681,7 @@ function drawVis() {
     out += `<text x="${lx}" y="${cy - 3}" text-anchor="${anc}"${cls}>${esc(compact && n.name.length > 16 ? n.name.slice(0, 15) + '…' : n.name)}</text><text class="v" x="${lx}" y="${cy + 12}" text-anchor="${anc}">${esc(fmtQ(n.val))}${i >= 2 && d.tin > 0 ? ' · ' + (n.val / d.tin * 100).toFixed(1) + '%' : ''}</text>`;
   }));
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.style.minWidth = compact ? '0' : W + 'px'; svg.classList.toggle('cmp', compact); svg.innerHTML = out;
-  $('vTab').innerHTML = d.cats.map(c => `<tr><td><i style="background:${c.col}"></i>${esc(c.name)}</td><td>${esc(fmtQ(c.val))}</td><td>${d.tin > 0 ? (c.val / d.tin * 100).toFixed(1) + '%' : '—'}</td></tr>`).join('');
+  $('vTab').innerHTML = d.cats.map(c => `<tr><td>${cfg.cats.includes(c.name) ? `<button class="swb" data-color="${esc(c.name)}" style="background:${c.col}" aria-label="Cambiar color de ${esc(c.name)}"></button>` : `<i style="background:${c.col}"></i>`}${esc(c.name)}</td><td>${esc(fmtQ(c.val))}</td><td>${d.tin > 0 ? (c.val / d.tin * 100).toFixed(1) + '%' : '—'}</td></tr>`).join('');
 }
 // selector de mes compartido (fijo arriba en las tres pestañas)
 function updNav() {
@@ -880,7 +881,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   let recargando = false;
   const aplicar = () => {
     if (recargando) return;
-    const ocupado = busy || editing || $('fMonto').value.trim() || $('txt').value.trim() || !['hist', 'ed', 'menu', 'info'].every(k => $(k).hidden);
+    const ocupado = busy || editing || $('fMonto').value.trim() || $('txt').value.trim() || !['hist', 'ed', 'menu', 'info', 'colorSheet'].every(k => $(k).hidden);
     if (!ocupado) { recargando = true; location.reload(); return; }
     msg('Hay una versión nueva de la app. Se aplicará cuando termines lo que estás haciendo.');
     setTimeout(aplicar, 5000);
@@ -893,4 +894,67 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     }).catch(() => { /* noop */ });
   });
 }
+
+// ------------------------------------------------------------ color de categorías (Visual)
+const PALETA = ['#E24B4A', '#FF4F1F', '#EF9F27', '#FAC775', '#97C459', '#2F9E63', '#1D9E75', '#5DCAA5', '#378ADD', '#185FA5', '#7F77DD', '#534AB7', '#D4537E', '#ED93B1', '#D85A30', '#B0855A', '#888780', '#F3EEE9'];
+let csCat = null, csCur = '', csH = 0, csS = 0, csV = 1, csAuto = false;
+const hsvAHex = (h, s, v) => { const f = n => { const k = (n + h / 60) % 6; return Math.round((v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255); }; return '#' + [f(5), f(3), f(1)].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase(); };
+function hexAHsv(c) { const m = /^#([0-9a-f]{6})$/i.exec(c); if (!m) return null; const n = parseInt(m[1], 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let hh = 0; if (d) { hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh *= 60; if (hh < 0) hh += 360; } return [hh, mx ? d / mx : 0, mx]; }
+function usadoPor(c) { return cfg.cats.find(n => n !== csCat && catColor(n).toUpperCase() === c); }
+function csPintarRueda() {
+  const cv = $('csWheel'), cx = cv.getContext('2d'), S = cv.width, R = S / 2, img = cx.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = x - R, dy = y - R, d = Math.hypot(dx, dy), i = (y * S + x) * 4; if (d > R) continue;
+    const c = parseInt(hsvAHex((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, d / R, csV).slice(1), 16);
+    img.data[i] = c >> 16 & 255; img.data[i + 1] = c >> 8 & 255; img.data[i + 2] = c & 255; img.data[i + 3] = 255;
+  }
+  cx.putImageData(img, 0, 0);
+  const a = csH * Math.PI / 180; cx.beginPath(); cx.arc(R + Math.cos(a) * csS * R, R + Math.sin(a) * csS * R, 14, 0, 7); cx.lineWidth = 5; cx.strokeStyle = '#fff'; cx.stroke();
+}
+function csPoner(c, desdeRueda) {
+  csCur = c.toUpperCase();
+  $('csPrev').style.background = csCur; $('csPrev2').style.background = csCur;
+  if (document.activeElement !== $('csHex')) $('csHex').value = csCur;
+  [...$('csPal').children].forEach(b => b.classList.toggle('sel', b.dataset.c === csCur));
+  const u = usadoPor(csCur); $('csWarn').textContent = u ? `Ese color ya lo usa ${u}.` : '';
+  if (!desdeRueda) { const t = hexAHsv(csCur); if (t) { [csH, csS, csV] = t; $('csBri').value = Math.round(csV * 100); if (!$('csAdv').hidden) csPintarRueda(); } }
+}
+function csModo(avanzado) { $('csAdv').hidden = !avanzado; $('csPalBox').hidden = avanzado; if (avanzado) csPintarRueda(); }
+function abrirColor(nombre) {
+  csCat = nombre; csAuto = false;
+  $('csTitle').textContent = 'Color de ' + nombre;
+  $('csPal').innerHTML = PALETA.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Color ${c}"${usadoPor(c) ? ' class="used"' : ''}></button>`).join('');
+  csModo(false); csPoner(catColor(nombre)); abrir('colorSheet');
+}
+$('vTab').addEventListener('click', e => { const b = e.target.closest('[data-color]'); if (b) abrirColor(b.dataset.color); });
+$('csPal').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { csAuto = false; csPoner(b.dataset.c); } });
+$('csMore').addEventListener('click', () => csModo(true));
+$('csAdvX').addEventListener('click', () => csModo(false));
+$('csBg').addEventListener('click', () => cerrar('colorSheet'));
+(() => {
+  const cv = $('csWheel'); let dn = false;
+  const tomar = e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
+    csH = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; csS = Math.min(1, Math.hypot(x, y)); csAuto = false; csPoner(hsvAHex(csH, csS, csV), true); csPintarRueda(); };
+  cv.addEventListener('pointerdown', e => { dn = true; cv.setPointerCapture(e.pointerId); tomar(e); });
+  cv.addEventListener('pointermove', e => { if (dn) tomar(e); });
+  cv.addEventListener('pointerup', () => { dn = false; });
+})();
+$('csBri').addEventListener('input', e => { csV = e.target.value / 100; csAuto = false; csPoner(hsvAHex(csH, csS, csV), true); csPintarRueda(); });
+$('csHex').addEventListener('input', () => { let t = $('csHex').value.trim(); if (t[0] !== '#') t = '#' + t; if (/^#[0-9a-f]{6}$/i.test(t)) { csAuto = false; csPoner(t); } });
+$('csReset').addEventListener('click', () => { csAuto = true; csPoner(colorAuto(csCat)); $('csWarn').textContent = 'Vuelve al color automático al guardar.'; });
+$('csSave').addEventListener('click', async () => {
+  if (busy) return;
+  const color = csAuto ? '' : csCur, antes = cfg.color[csCat];
+  if ((antes || '') === color || (!antes && color === colorAuto(csCat).toUpperCase())) { cerrar('colorSheet'); return; }
+  if (!navigator.onLine) { $('csWarn').textContent = 'Necesitas conexión para guardar el color en tu hoja.'; return; }
+  busy = true; $('csSave').textContent = 'Guardando…';
+  try {
+    if (color) cfg.color[csCat] = color; else delete cfg.color[csCat];
+    drawVis(); cerrar('colorSheet');
+    await enLinea({ action: 'catColor', nombre: csCat, color });
+  } catch (e) {
+    if (antes) cfg.color[csCat] = antes; else delete cfg.color[csCat]; drawVis();
+    const c = csCur, n = csCat; abrirColor(n); csPoner(c); $('csWarn').textContent = 'No se pudo guardar: ' + errMsg(e);
+  } finally { busy = false; $('csSave').textContent = 'Guardar'; }
+});
 })();

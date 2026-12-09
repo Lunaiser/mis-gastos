@@ -99,6 +99,7 @@ function ejecutar(b) {
     case 'catAgregar':  return catAgregar(b.nombre, b.tipo);
     case 'catEditar':   return catEditar(b.anterior, b.nombre, b.tipo);
     case 'catEliminar': return catEliminar(b.nombre);
+    case 'catColor':    return catColor(b.nombre, b.color);
     case 'subAgregar':  return subAgregar(b.cat, b.nombre);
     case 'subRenombrar':return subRenombrar(b.cat, b.anterior, b.nombre);
     case 'subEliminar': return subEliminar(b.cat, b.nombre);
@@ -315,6 +316,7 @@ function catAgregar(nombre, tipo) {
   const sh = hoja(HOJA.config), col = libre.fila - 14 + 1;
   sh.getRange(27, col, 20, 1).clearContent();
   sh.getRange(libre.fila, 1, 1, 2).setValues([[nombre, tipo || 'Gasto']]);
+  sh.getRange(libre.fila, 4).clearContent();
   return { nombre: nombre };
 }
 function catEditar(anterior, nombre, tipo) {
@@ -337,9 +339,16 @@ function catEliminar(nombre) {
   const n = usosCategoria(nombre);
   if (n) throw new Error('categoria_en_uso:' + n);
   const fila = catFila(nombre), sh = hoja(HOJA.config), col = fila - 14 + 1;
-  sh.getRange(fila, 1, 1, 3).clearContent();
+  sh.getRange(fila, 1, 1, 4).clearContent();
   sh.getRange(27, col, 20, 1).clearContent();
   return { nombre: nombre };
+}
+// Color de la categoría para el Visual (Configuración, columna D). Vacío = color automático.
+function catColor(nombre, color) {
+  const c = String(color || '').trim().toUpperCase();
+  if (c && !/^#[0-9A-F]{6}$/.test(c)) throw new Error('color_invalido');
+  hoja(HOJA.config).getRange(catFila(nombre), 4).setValue(c);
+  return { nombre: nombre, color: c };
 }
 function subRango(cat) { return hoja(HOJA.config).getRange(27, catFila(cat) - 14 + 1, 20, 1); }
 function subAgregar(cat, nombre) {
@@ -401,11 +410,12 @@ function metEliminar(nombre) {
 function leerTodo() {
   const ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone();
   const conf = hoja(HOJA.config);
-  const c = conf.getRange('A14:B23').getValues();
+  const c = conf.getRange('A14:D23').getValues();
   const subs = conf.getRange('A27:J46').getValues();
   const met = conf.getRange('M14:M23').getValues();
   const categorias = c.map(function (r, i) {
-    return { nombre: String(r[0]).trim(), tipo: String(r[1]).trim(), fila: 14 + i,
+    const col = String(r[3]).trim().toUpperCase();
+    return { nombre: String(r[0]).trim(), tipo: String(r[1]).trim(), fila: 14 + i, color: /^#[0-9A-F]{6}$/.test(col) ? col : '',
       subs: subs.map(function (s) { return String(s[i]).trim(); }) };
   });
   const metodos = met.map(function (r) { return String(r[0]).trim(); });

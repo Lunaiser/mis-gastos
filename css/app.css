@@ -241,3 +241,24 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .icard{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
 .icard span{color:var(--mut)}.icard b{text-align:right}
 .icard #conn{color:var(--ink);font-size:16px;margin:0;white-space:nowrap}
+
+.cs{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:flex-end}.cs[hidden]{display:none}
+.csb{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.csp{position:relative;width:100%;max-width:640px;margin:0 auto;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;animation:sube .2s ease-out}
+@keyframes sube{from{transform:translateY(100%)}to{transform:none}}
+.csh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.csh b{font-size:18px}
+.csprev{width:30px;height:30px;border-radius:8px;flex:none;border:1px solid var(--line)}
+.cpal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.cpal button{aspect-ratio:1;min-height:0;padding:0;border-radius:10px;border:2px solid transparent}
+.cpal button.sel{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--bg)}.cpal button.used{opacity:.35}
+.csmore{width:100%;margin-top:14px}
+.csadv{animation:aparece .15s ease-out}@keyframes aparece{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.csah{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.csah b{font-size:16px}
+.cwheel{display:block;width:220px;height:220px;margin:0 auto;border-radius:50%;touch-action:none}
+.clab{color:var(--mut);font-size:13px;margin:12px 0 4px}#csBri{width:100%}
+.chex{display:flex;gap:10px;align-items:center}.chex input{flex:1;font-family:ui-monospace,monospace;font-size:16px;text-transform:uppercase}.chex .csprev{width:44px;height:44px;border-radius:10px}
+.cwarn{color:#e0a21a;font-size:13px;min-height:18px;margin:10px 0 0}
+.csact{gap:10px;margin-top:8px}.csact button{flex:1;min-height:48px}
+.swb{display:inline-block;vertical-align:-3px;width:22px;height:22px;min-height:0;padding:0;margin-right:10px;border-radius:6px;border:2px solid var(--ink)}
+.csah .menub{width:40px;height:40px;min-height:0;padding:0;border:0;background:transparent;color:var(--ink);display:flex;align-items:center;justify-content:center}.csah .menub svg{width:26px;height:26px}
+@media(max-width:400px){.tabs .tabset button{font-size:15px;padding:0 4px}}

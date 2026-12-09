@@ -122,8 +122,24 @@
   <div class="band" style="padding-top:8px"><div class="wrap">
     <div class="icard"><span>Última sincronización</span><b id="conn">Cargando tus datos…</b></div>
     <div class="icard"><span>Conexión con tu hoja</span><button class="sm" id="openSet">Ajustes de conexión</button></div>
-    <p class="hint" id="infoVer" style="margin-top:14px">Mis Gastos · versión 1.5.0</p>
+    <p class="hint" id="infoVer" style="margin-top:14px">Mis Gastos · versión 1.6.0</p>
   </div></div>
+</div>
+<div id="colorSheet" class="cs" role="dialog" aria-modal="true" aria-labelledby="csTitle" hidden>
+  <div class="csb" id="csBg"></div>
+  <div class="csp">
+    <div class="csh"><b id="csTitle">Color</b><span class="csprev" id="csPrev"></span></div>
+    <div id="csPalBox"><div class="cpal" id="csPal"></div><button class="sm csmore" id="csMore">Más colores</button></div>
+    <div class="csadv" id="csAdv" hidden>
+      <div class="csah"><b>Más colores</b><button class="menub" id="csAdvX" aria-label="Cerrar más colores y volver a la paleta"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <canvas class="cwheel" id="csWheel" width="440" height="440" aria-label="Rueda de colores"></canvas>
+      <p class="clab">Brillo</p><input type="range" min="10" max="100" step="1" value="100" id="csBri" aria-label="Brillo">
+      <p class="clab">Código</p>
+      <div class="chex"><span class="csprev" id="csPrev2"></span><input id="csHex" maxlength="7" spellcheck="false" autocapitalize="characters" autocomplete="off" aria-label="Código hexadecimal del color"></div>
+    </div>
+    <p class="cwarn" id="csWarn"></p>
+    <div class="row csact"><button class="sm" id="csReset">Restablecer</button><button class="pri" id="csSave">Guardar</button></div>
+  </div>
 </div>
 <div id="hist" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden>
   <div class="hh"><div class="wrap"><h2 id="histTitle">Historial de gastos</h2><button id="closeHist" class="sm">Cerrar</button></div></div>
@@ -156,7 +172,7 @@
   </div></div>
 </div>
 <footer class="band" style="padding-top:0"><div class="wrap">
-  <p style="margin:10px 0 0">Mis Gastos · versión 1.5.0</p>
+  <p style="margin:10px 0 0">Mis Gastos · versión 1.6.0</p>
 </div></footer>
 <script src="js/db.js"></script>
 <script src="js/sync.js"></script>
