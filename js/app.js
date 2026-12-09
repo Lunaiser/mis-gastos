@@ -217,7 +217,8 @@ function vida(ing, sal) {
   } else if (sal + por > 0) { d = sal > 0 ? 100 : 0; dp = sal > 0 ? 0 : 100; }
   document.querySelectorAll('#hpBar, #miniBar .hp').forEach(b => {
     const w = (c, v) => { b.querySelector('.' + c).style.width = v + '%'; };
-    w('s', s); w('p', p); w('g', g); w('d', d); w('dp', dp); b.querySelector('.dp').style.right = d + '%';
+    b.classList.toggle('ing', ing > 0);
+    w('s', s); w('p', p); w('g', g); w('d', d); w('dp', dp); b.querySelector('.p').style.right = g + '%'; b.querySelector('.dp').style.right = d + '%';
   });
   $('kPor').textContent = fmtQ(por);
   const leg = $('hpLeg'); leg.hidden = !(por > 0);

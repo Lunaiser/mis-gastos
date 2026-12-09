@@ -301,3 +301,7 @@ html.locked #lock{display:flex!important}
 .opts button span{font-size:13px;color:var(--mut);font-weight:400}
 .opts button[aria-checked=true]{border-color:var(--acc);background:var(--soft)}
 #lkMin{width:100%}#lkPinNew label{display:block;margin-top:10px}#lkPinNew input{width:100%}
+/* barra de vida: el verde es el fondo fijo; lo naranja (sólido y rayado) entra desde la derecha */
+.hp{display:block}.hp.ing{background:#2f9e63}.hp .s{display:none}
+.hp .g,.hp .p{position:absolute;top:0;bottom:0;right:0;width:0;transition:width .7s cubic-bezier(.2,.8,.2,1),right .7s cubic-bezier(.2,.8,.2,1)}
+.hp .d,.hp .dp{transition:width .7s cubic-bezier(.2,.8,.2,1) .15s,right .7s cubic-bezier(.2,.8,.2,1) .15s}
