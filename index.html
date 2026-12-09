@@ -82,7 +82,8 @@
     <label><span>Monto (Q)</span><input id="fMonto" inputmode="decimal" placeholder="0.00" required></label>
     <label><span class="lg">Categoría<button type="button" class="gear" data-ed="cat" aria-label="Editar categorías">⚙</button></span><select id="fCat" required></select></label>
     <label><span class="lg">Subcategoría<button type="button" class="gear" data-ed="sub" aria-label="Editar subcategorías">⚙</button></span><select id="fSub"></select></label>
-    <label class="full"><span>Descripción</span><input id="fDesc" placeholder="Ej.: recibo de luz"></label>
+    <label class="full"><span>Descripción</span><input id="fDesc" placeholder="Ej.: recibo de luz" autocomplete="off"></label>
+    <p class="sug full" id="fSug" hidden></p>
     <label><span class="lg"><span id="metL" style="display:inline;margin:0">Método de pago</span><button type="button" class="gear" data-ed="met" aria-label="Editar métodos de pago">⚙</button></span><select id="fMet"></select></label>
     <label><span>Notas (opcional)</span><input id="fNot"></label>
     <div class="full row"><button class="pri" id="save" type="submit" style="flex:1">Guardar</button><button type="button" id="clr">Limpiar</button></div>
@@ -95,8 +96,9 @@
   <p class="vhead" id="vHead">Cargando…</p>
   <div class="vk"><div>Entró<b id="vIn">—</b></div><div>Salió<b id="vOut">—</b></div><div>Quedó<b id="vBal">—</b></div></div>
   <div class="vfig"><svg id="sk" role="img" aria-label="Diagrama de flujo de ingresos y gastos del mes"></svg></div>
-  <p class="hint">El grosor de cada banda es proporcional al monto. Los recurrentes cuentan cuando ya están registrados.</p>
+  <p class="hint" id="vHint">El grosor de cada banda es proporcional al monto. Toca una categoría para verla de cerca.</p>
   <table class="vtab" id="vTab"></table>
+  <ul class="vmovs" id="vMovs" hidden></ul>
 </div></section>
 <section class="band" id="fijosSec" data-view="i"><div class="wrap">
   <div class="row" style="justify-content:space-between"><h2>Ingresos fijos</h2><span class="tot">Este mes: <b id="fijoTot">—</b></span></div>
@@ -123,7 +125,7 @@
   <div class="band" style="padding-top:8px"><div class="wrap">
     <div class="icard"><span>Última sincronización</span><b id="conn">Cargando tus datos…</b></div>
     <div class="icard"><span>Conexión con tu hoja</span><button class="sm" id="openSet">Ajustes de conexión</button></div>
-    <p class="hint" id="infoVer" style="margin-top:14px">Mis Gastos · versión 1.7.0</p>
+    <p class="hint" id="infoVer" style="margin-top:14px">Mis Gastos · versión 1.8.0</p>
   </div></div>
 </div>
 <div id="colorSheet" class="cs" role="dialog" aria-modal="true" aria-labelledby="csTitle" hidden>
@@ -144,7 +146,7 @@
 </div>
 <div id="hist" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden>
   <div class="hh"><div class="wrap"><h2 id="histTitle">Historial de gastos</h2><button id="closeHist" class="sm">Cerrar</button></div></div>
-  <div class="band" style="padding-top:4px"><div class="wrap"><div class="hf"><label><span>Mes</span><select id="hMes"></select></label><label><span>Año</span><select id="hAnio"></select></label></div>
+  <div class="band" style="padding-top:4px"><div class="wrap"><label class="hs"><span class="vh">Buscar</span><input type="search" id="hBus" placeholder="Buscar por texto o monto" autocomplete="off" enterkeyhint="search"></label><div class="hf" id="hFil"><label><span>Mes</span><select id="hMes"></select></label><label><span>Año</span><select id="hAnio"></select></label></div>
   <div class="wchips" id="wChips" role="tablist" aria-label="Semanas"></div>
   <div class="wnav"><button class="sm" id="wPrev">‹ Anterior</button><span id="wPos"></span><button class="sm" id="wNext">Siguiente ›</button></div>
   <p class="hint" id="histSumm"></p><div id="histWeeks"></div></div></div>
@@ -173,7 +175,7 @@
   </div></div>
 </div>
 <footer class="band" style="padding-top:0"><div class="wrap">
-  <p style="margin:10px 0 0">Mis Gastos · versión 1.7.0</p>
+  <p style="margin:10px 0 0">Mis Gastos · versión 1.8.0</p>
 </div></footer>
 <script src="js/db.js"></script>
 <script src="js/sync.js"></script>

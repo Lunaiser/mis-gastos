@@ -160,6 +160,7 @@ function fillCats(keep) {
 }
 function setMode(m, fromEdit) {
   if (m !== 'g' && m !== 'i' && m !== 'v') m = 'g';
+  try { if (m !== 'v' && vZoom) salirZoom(); } catch (e) { /* aún no se carga Visual */ }
   if (mode !== m && !fromEdit) { queue = []; setEditing(null); }
   if (mode !== m && !fromEdit) setDict(false);
   mode = m; document.body.dataset.mode = m;
@@ -511,7 +512,7 @@ function cerrar(id, porAtras) {
 window.addEventListener('popstate', () => {
   if (ignorarAtras) { ignorarAtras--; return; }
   const top = ['setup', 'colorSheet', 'ed', 'info', 'hist', 'menu'].find(k => !$(k).hidden);
-  if (!top) return;
+  if (!top) { if (vZoom) salirZoom(true); return; }
   if (top === 'setup' && !API.conf) { try { history.pushState({ ov: 'setup' }, '', location.href); } catch (e) { /* noop */ } return; } // primera conexión: no se puede salir
   if (top === 'ed') closeEd(true); else cerrar(top, true);
 });
@@ -526,9 +527,17 @@ function weekLbl(mon) {
   const ys = y => y === CY ? '' : ' ' + y;
   return mon.getMonth() === sun.getMonth() ? `${a} al ${b} ${mb}${ys(sun.getFullYear())}` : `${a} ${ma}${mon.getFullYear() !== sun.getFullYear() ? ' ' + mon.getFullYear() : ''} al ${b} ${mb}${ys(sun.getFullYear())}`;
 }
-let hM = CM, hY = CY, hIdx = 0;
+let hM = CM, hY = CY, hIdx = 0, hQ = '';
+const normT = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+// busca en descripción, categoría, subcategoría, método y notas; o por monto ("125", "125.50", "q125")
+function coincide(r, q) {
+  const n = q.replace(/^q\s*/, '').replace(/,/g, '');
+  if (/^\d+(\.\d+)?$/.test(n)) { const v = parseFloat(n); if (Math.abs(r.monto - v) < 0.005 || (n.indexOf('.') < 0 && Math.floor(r.monto) === v)) return true; }
+  const t = normT([r.desc, r.cat, r.sub, r.met, r.not].join(' '));
+  return q.split(/\s+/).every(w => t.includes(w));
+}
 function histWeeksData() {
-  const L = modeRows().filter(r => r.f.y === hY && (!hM || r.f.m === hM));
+  const L = hQ ? modeRows().filter(r => coincide(r, hQ)) : modeRows().filter(r => r.f.y === hY && (!hM || r.f.m === hM));
   const g = []; L.forEach(r => { const m = weekOf(r), k = m.getTime(); let w = g[g.length - 1]; if (!w || w.k !== k) { w = { k, mon: m, rows: [] }; g.push(w); } w.rows.push(r); });
   return { L, g };
 }
@@ -544,22 +553,26 @@ function renderHist() {
   $('histTitle').textContent = I ? 'Historial de ingresos extra' : 'Historial de gastos';
   fillHistFilters();
   const { L, g } = histWeeksData(); if (hIdx >= g.length) hIdx = g.length ? g.length - 1 : 0;
-  const per = hM ? `${MESES[hM - 1].replace(/^./, c => c.toUpperCase())} ${hY}` : `${hY}`;
+  const per = hQ ? `“${$('hBus').value.trim()}”` : hM ? `${MESES[hM - 1].replace(/^./, c => c.toUpperCase())} ${hY}` : `${hY}`;
+  $('hFil').hidden = !!hQ;
+  if (hQ && hIdx !== -1) hIdx = -1; // al buscar se ven todos los resultados juntos
   $('wChips').innerHTML = g.length ? `<button role="tab" data-wk="-1" aria-selected="${hIdx === -1}">Todas</button>` + g.map((w, i) => `<button role="tab" data-wk="${i}" aria-selected="${hIdx === i}">${esc(wShort(w.mon))}</button>`).join('') : '';
   const all = hIdx === -1;
   $('wPrev').disabled = all || hIdx >= g.length - 1; $('wNext').disabled = all || hIdx <= 0;
   $('wPos').textContent = !g.length ? '' : all ? `${g.length} semana${g.length > 1 ? 's' : ''}` : `Semana ${g.length - hIdx} de ${g.length}`;
-  document.querySelector('.wnav').hidden = !g.length;
+  document.querySelector('.wnav').hidden = !g.length || !!hQ; $('wChips').hidden = !!hQ;
   $('histSumm').textContent = L.length ? `${per}: ${L.length} movimiento${L.length > 1 ? 's' : ''} · total ${fmtQ(L.reduce((s, r) => s + r.monto, 0))}.` : '';
-  $('histWeeks').innerHTML = !g.length ? `<p class="empty">No hay ${I ? 'ingresos extra' : 'gastos'} en ${esc(per)}.</p>` : all ? g.map(wWeek).join('') : wWeek(g[hIdx]);
+  $('histWeeks').innerHTML = !g.length ? (hQ ? `<p class="empty">No encontré ${I ? 'ingresos extra' : 'gastos'} con ${esc(per)}.</p>` : `<p class="empty">No hay ${I ? 'ingresos extra' : 'gastos'} en ${esc(per)}.</p>`) : all ? g.map(wWeek).join('') : wWeek(g[hIdx]);
   const sel = $('wChips').querySelector('[aria-selected="true"]'); if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 $('hMes').addEventListener('change', () => { hM = +$('hMes').value; hIdx = 0; renderHist(); });
+let hBusT = 0;
+$('hBus').addEventListener('input', () => { clearTimeout(hBusT); hBusT = setTimeout(() => { const q = normT($('hBus').value); if (q === hQ) return; hQ = q; hIdx = q ? -1 : 0; renderHist(); }, 200); });
 $('hAnio').addEventListener('change', () => { hY = +$('hAnio').value; hIdx = 0; renderHist(); });
 $('wChips').addEventListener('click', e => { const b = e.target.closest('[data-wk]'); if (!b) return; hIdx = +b.dataset.wk; renderHist(); });
 $('wPrev').addEventListener('click', () => { hIdx++; renderHist(); $('hist').scrollTop = 0; });
 $('wNext').addEventListener('click', () => { hIdx--; renderHist(); $('hist').scrollTop = 0; });
-$('openHist').addEventListener('click', () => { hM = SM; hY = SY; hIdx = 0; renderHist(); abrir('hist'); });
+$('openHist').addEventListener('click', () => { hM = SM; hY = SY; hQ = ''; $('hBus').value = ''; hIdx = 0; renderHist(); abrir('hist'); });
 $('closeHist').addEventListener('click', () => cerrar('hist'));
 $('histWeeks').addEventListener('click', e => { if (e.target.closest('[data-edit]')) cerrar('hist'); listClick(e); });
 
@@ -658,9 +671,56 @@ function visData(ym) {
   else if (tin > tout) cats.push({ name: 'Disponible', val: tin - tout, col: C_FREE, subs: [] });
   return { src, cats, tin, tout, T: Math.max(tin, tout) };
 }
+let vZoom = null;
+function zoomCat(nombre, desde) {
+  if (!nombre || nombre === 'Disponible' || nombre === 'Faltante') return;
+  const ya = !!vZoom; vZoom = nombre;
+  if (desde && desde.getBoundingClientRect) { const r = $('sk').getBoundingClientRect(), b = desde.getBoundingClientRect(); if (r.width && r.height) $('sk').style.setProperty('--zo', `${Math.round((b.left + b.width / 2 - r.left) / r.width * 100)}% ${Math.round((b.top + b.height / 2 - r.top) / r.height * 100)}%`); }
+  if (!ya) try { history.pushState({ vz: 1 }, '', location.href); } catch (e) { /* noop */ }
+  drawVis(); const s = $('sk'); s.classList.remove('zin'); void s.getBoundingClientRect(); s.classList.add('zin');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function salirZoom(porAtras) {
+  if (!vZoom) return; vZoom = null;
+  if (!porAtras && history.state && history.state.vz) { ignorarAtras++; history.back(); }
+  drawVis();
+}
+function drawZoom() {
+  const svg = $('sk'), ym = vYM, y = Math.floor(ym / 100), m = ym % 100, mesN = MESES[m - 1], cat = vZoom, col = catColor(cat);
+  const mr = rows.filter(r => r.f.y === y && r.f.m === m && r.cat === cat && tipoDe(r) !== 'Ingreso');
+  const d = visData(ym), tot = mr.reduce((s, r) => s + r.monto, 0);
+  const sm = {}; mr.forEach(r => { const s = r.sub || 'Sin subcategoría'; sm[s] = (sm[s] || 0) + r.monto; });
+  const subs = Object.entries(sm).sort((a, b) => b[1] - a[1]);
+  $('vHead').innerHTML = `<span style="color:${col}">${esc(cat)}</span> en ${esc(mesN)}: ${esc(fmtQ(tot))}${d.tin > 0 && tot ? ` · ${(tot / d.tin * 100).toFixed(1)}% de lo que entró` : ''}`;
+  document.querySelector('.vk').innerHTML = `<div>Total<b>${esc(fmtQ(tot))}</b></div><div>Movimientos<b>${mr.length}</b></div><div>Promedio<b>${esc(fmtQ(mr.length ? tot / mr.length : 0))}</b></div>`;
+  $('vHint').textContent = 'Toca fuera del diagrama o usa Atrás para volver a la vista general.';
+  $('vMovs').hidden = !mr.length;
+  $('vMovs').innerHTML = mr.slice().sort((a, b) => (b.f.d - a.f.d) || b.n - a.n).map(r => `<li><b>${esc(r.desc || r.sub || r.cat)}</b><span>${pad(r.f.d)}/${pad(r.f.m)} · ${esc(r.sub || 'Sin subcategoría')}${r.met ? ' · ' + esc(r.met) : ''}</span><em>${esc(fmtQ(r.monto))}</em></li>`).join('');
+  if (!mr.length) { svg.innerHTML = `<text x="0" y="24">No hay salidas de ${esc(cat)} en ${esc(mesN)}.</text>`; svg.setAttribute('viewBox', '0 0 340 40'); svg.setAttribute('height', 40); $('vTab').innerHTML = ''; return; }
+  const avail = $('visSec').querySelector('.wrap').clientWidth || 360, W = Math.max(320, Math.min(avail, 720)), NW = 14, GAP = 10, MIN = 38;
+  const k = Math.max(240, subs.length * 62) / tot, X1 = W - Math.min(185, Math.round(W * 0.46));
+  const hs = subs.map(([, v]) => Math.max(2, v * k)), colH = hs.reduce((s, x) => s + Math.max(x, MIN), 0) + GAP * (subs.length - 1), th = tot * k, H = Math.max(colH, th) + 20;
+  const ty = (H - th) / 2; let yy = (H - colH) / 2, o = 0, out = '';
+  subs.forEach(([n, v], i) => {
+    const h2 = hs[i], slot = Math.max(h2, MIN), y2 = yy + (slot - h2) / 2, w = v * k, y0 = ty + o, xm = (NW + X1) / 2; o += w;
+    out += `<path d="M${NW},${y0}C${xm},${y0} ${xm},${y2} ${X1},${y2}L${X1},${y2 + h2}C${xm},${y2 + h2} ${xm},${y0 + w} ${NW},${y0 + w}Z" fill="${col}" fill-opacity=".42"/>`;
+    out += `<rect x="${X1}" y="${y2}" width="${NW}" height="${h2}" rx="2" fill="${col}"/>`;
+    const cy = y2 + h2 / 2, lx = X1 + NW + 8;
+    out += `<text x="${lx}" y="${cy - 4}">${esc(n.length > 20 ? n.slice(0, 19) + '…' : n)}</text><text class="v" x="${lx}" y="${cy + 14}">${esc(fmtQ(v))} · ${(v / tot * 100).toFixed(0)}%</text>`;
+    yy += slot + GAP;
+  });
+  out += `<rect x="0" y="${ty}" width="${NW}" height="${th}" rx="2" fill="${col}"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.style.minWidth = '0'; svg.classList.add('cmp', 'zm'); svg.innerHTML = out;
+  $('vTab').innerHTML = subs.map(([n, v]) => `<tr><td><i style="background:${col}"></i>${esc(n)}</td><td>${esc(fmtQ(v))}</td><td>${(v / tot * 100).toFixed(1)}%</td></tr>`).join('');
+}
 function drawVis() {
   if (mode !== 'v') return;
   updNav();
+  if (vZoom && loaded) { drawZoom(); return; }
+  $('sk').classList.remove('zm');
+  $('vMovs').hidden = true; $('vHint').textContent = 'El grosor de cada banda es proporcional al monto. Toca una categoría para verla de cerca.';
+  if (!document.querySelector('.vk #vIn')) document.querySelector('.vk').innerHTML = '<div>Entró<b id="vIn">—</b></div><div>Salió<b id="vOut">—</b></div><div>Quedó<b id="vBal">—</b></div>';
+
   const svg = $('sk');
   if (!loaded) { svg.innerHTML = ''; $('vHead').textContent = 'Todavía no hay datos descargados.'; return; }
   const d = visData(vYM), mesN = MESES[vYM % 100 - 1];
@@ -684,19 +744,21 @@ function drawVis() {
   if (compact) { cols[0].forEach(s => cols[2].forEach(c => links.push([s, c, s.val * c.val / d.T, c.col]))); }
   else { cols[0].forEach(s => links.push([s, cols[1][0], s.val, s.col])); cols[2].forEach(c => links.push([cols[1][0], c, c.val, c.col])); }
   cols[3].forEach(s => links.push([s.parent, s, s.val, s.col]));
+  const zc = n => n && cfg.cats.includes(n.name) ? ` data-cat="${esc(n.name)}"` : '';
   const band = (a, b, v, col) => { const w = v * a.h / a.val, w2 = v * b.h / b.val; const y0 = a.y + a.o, y1 = b.y + b.ii; a.o += w; b.ii += w2; const x0 = a.x + NW, x1 = b.x, xm = (x0 + x1) / 2;
-    return `<path d="M${x0},${y0}C${xm},${y0} ${xm},${y1} ${x1},${y1}L${x1},${y1 + w2}C${xm},${y1 + w2} ${xm},${y0 + w} ${x0},${y0 + w}Z" fill="${col}" fill-opacity=".42"/>`; };
+    return `<path${zc(b.parent || b)} d="M${x0},${y0}C${xm},${y0} ${xm},${y1} ${x1},${y1}L${x1},${y1 + w2}C${xm},${y1 + w2} ${xm},${y0 + w} ${x0},${y0 + w}Z" fill="${col}" fill-opacity=".42"/>`; };
   let out = links.map(l => band(...l)).join('');
   cols.forEach((cl, i) => cl.forEach(n => {
     if (compact && i === 1) return;
-    out += `<rect x="${n.x}" y="${n.y}" width="${NW}" height="${n.h}" rx="2" fill="${n.col}"/>`;
+    const dc = i >= 2 ? zc(n.parent || n) : '';
+    out += `<rect${dc} x="${n.x}" y="${n.y}" width="${NW}" height="${n.h}" rx="2" fill="${n.col}"/>`;
     if (i === 0) return; // las fuentes (Salario, etc.) ya se ven en "Entró"
     // categorías: etiqueta a la izquierda de su tronco; subcategorías: a la derecha (no hay nada después)
     const izq = i === 2, cy = n.y + n.h / 2, lx = izq ? n.x - (compact ? 6 : 8) : n.x + NW + (compact ? 5 : 8), anc = izq ? 'end' : 'start', cls = i === 1 ? ' class="c1"' : '';
-    out += `<text x="${lx}" y="${cy - 3}" text-anchor="${anc}"${cls}>${esc(compact && n.name.length > 16 ? n.name.slice(0, 15) + '…' : n.name)}</text><text class="v" x="${lx}" y="${cy + 12}" text-anchor="${anc}">${esc(fmtQ(n.val))}${i >= 2 && d.tin > 0 ? ' · ' + (n.val / d.tin * 100).toFixed(1) + '%' : ''}</text>`;
+    out += `<text${dc} x="${lx}" y="${cy - 3}" text-anchor="${anc}"${cls}>${esc(compact && n.name.length > 16 ? n.name.slice(0, 15) + '…' : n.name)}</text><text${dc} class="v" x="${lx}" y="${cy + 12}" text-anchor="${anc}">${esc(fmtQ(n.val))}${i >= 2 && d.tin > 0 ? ' · ' + (n.val / d.tin * 100).toFixed(1) + '%' : ''}</text>`;
   }));
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.style.minWidth = compact ? '0' : W + 'px'; svg.classList.toggle('cmp', compact); svg.innerHTML = out;
-  $('vTab').innerHTML = d.cats.map(c => `<tr><td>${cfg.cats.includes(c.name) ? `<button class="swb" data-color="${esc(c.name)}" style="background:${c.col}" aria-label="Cambiar color de ${esc(c.name)}"></button>` : `<i style="background:${c.col}"></i>`}${esc(c.name)}</td><td>${esc(fmtQ(c.val))}</td><td>${d.tin > 0 ? (c.val / d.tin * 100).toFixed(1) + '%' : '—'}</td></tr>`).join('');
+  $('vTab').innerHTML = d.cats.map(c => `<tr><td>${cfg.cats.includes(c.name) ? `<button class="swb" data-color="${esc(c.name)}" style="background:${c.col}" aria-label="Cambiar color de ${esc(c.name)}"></button><button class="cn" data-zcat="${esc(c.name)}">${esc(c.name)}</button>` : `<i style="background:${c.col}"></i>${esc(c.name)}`}</td><td>${esc(fmtQ(c.val))}</td><td>${d.tin > 0 ? (c.val / d.tin * 100).toFixed(1) + '%' : '—'}</td></tr>`).join('');
 }
 // selector de mes compartido (fijo arriba en las tres pestañas)
 function updNav() {
@@ -732,7 +794,34 @@ function setForm(mv) {
   $('queue').textContent = queue.length ? `+${queue.length} pendiente${queue.length > 1 ? 's' : ''}` : '';
 }
 function setEditing(id) { editing = id; $('formSec').classList.toggle('editing', !!id); $('save').textContent = id ? 'Guardar cambios' : 'Guardar'; }
-function clearForm() { setEditing(null); setForm({}); fillCats(false); }
+function clearForm() { setEditing(null); setForm({}); fillCats(false); catTocada = false; $('fSug').hidden = true; }
+// Sugiere categoría, subcategoría y método según gastos anteriores con una descripción parecida
+let catTocada = false, sugT = 0;
+function sugerir() {
+  const q = normT($('fDesc').value), box = $('fSug');
+  if (editing || catTocada || q.length < 3) { box.hidden = true; return; }
+  const w0 = q.split(/\s+/)[0], cand = [];
+  rows.forEach(r => {
+    if ((tipoDe(r) === 'Ingreso') !== (mode === 'i') || !r.desc || !cfg.cats.includes(r.cat)) return;
+    const t = normT(r.desc); let s = 0;
+    if (t === q) s = 3; else if (t.startsWith(q) || q.startsWith(t)) s = 2; else if (w0.length >= 3 && t.split(/\s+/)[0] === w0) s = 1;
+    if (s) cand.push({ r, s });
+  });
+  if (!cand.length) { box.hidden = true; return; }
+  const top = Math.max(...cand.map(c => c.s)), cnt = {};
+  cand.filter(c => c.s === top).forEach(c => { const k = [c.r.cat, c.r.sub || '', c.r.met || ''].join('|'); cnt[k] = cnt[k] || { n: 0, ult: 0, r: c.r }; cnt[k].n++; cnt[k].ult = Math.max(cnt[k].ult, c.r.n || 0); });
+  const best = Object.values(cnt).sort((a, b) => b.n - a.n || b.ult - a.ult)[0].r;
+  if (!catsFor(mode).includes(best.cat)) { box.hidden = true; return; }
+  $('fCat').value = best.cat; fillSubs();
+  if ((cfg.subs[best.cat] || []).includes(best.sub)) $('fSub').value = best.sub;
+  if (best.met && cfg.pagos.includes(best.met) && !$('fMet').value) $('fMet').value = best.met;
+  box.innerHTML = `Sugerido por tus gastos anteriores: <b>${esc(best.cat)}${best.sub ? ' › ' + esc(best.sub) : ''}</b><button type="button" class="sm" id="sugNo">Cambiar</button>`;
+  box.hidden = false;
+}
+$('fDesc').addEventListener('input', () => { clearTimeout(sugT); sugT = setTimeout(sugerir, 350); });
+$('fDesc').addEventListener('blur', () => { clearTimeout(sugT); sugerir(); });
+['fCat', 'fSub'].forEach(id => $(id).addEventListener('change', e => { if (e.isTrusted) { catTocada = true; $('fSug').hidden = true; } }));
+$('fSug').addEventListener('click', e => { if (e.target.id === 'sugNo') { catTocada = true; $('fSug').hidden = true; $('fCat').focus(); } });
 
 function interpret() {
   const text = $('txt').value.trim(); if (!text) { msg('Escribe o dicta primero el movimiento.', true); return; }
@@ -979,5 +1068,13 @@ document.addEventListener('click', e => {
   const was = c.classList.contains('open');
   document.querySelectorAll('.card[data-card^="rec-"].open').forEach(x => x.classList.remove('open'));
   c.classList.toggle('open', !was);
+});
+// zoom de categorías en Visual: tocar una categoría la abre; tocar fuera del diagrama regresa
+document.addEventListener('click', e => {
+  if (mode !== 'v' || e.target.closest('.cs, #menu, #info, #hist, #ed, #setup')) return;
+  const z = e.target.closest('[data-cat], [data-zcat]');
+  if (!vZoom) { if (z && !e.target.closest('[data-color]')) zoomCat(z.getAttribute('data-cat') || z.getAttribute('data-zcat'), z); return; }
+  if (e.target.closest('nav.tabs') || e.target.closest('#sk')) return;
+  salirZoom();
 });
 })();

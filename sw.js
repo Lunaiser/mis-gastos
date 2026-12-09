@@ -1,6 +1,6 @@
 /* Mis Gastos · service worker: guarda la app en el teléfono para abrirla sin internet.
    Al publicar una versión nueva, cambia VERSION para que el teléfono descargue los archivos nuevos. */
-const VERSION = 'mis-gastos-v1.7.0';
+const VERSION = 'mis-gastos-v1.8.0';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/db.js', 'js/sync.js', 'js/voz.js', 'js/app.js',
