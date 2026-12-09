@@ -506,12 +506,12 @@ function abrir(id) {
 }
 function cerrar(id, porAtras) {
   if ($(id).hidden) return;
-  $(id).hidden = true; if (['hist', 'ed', 'setup', 'menu', 'info', 'colorSheet'].every(k => $(k).hidden)) document.body.classList.remove('noscroll');
+  $(id).hidden = true; if (['hist', 'ed', 'setup', 'menu', 'info', 'colorSheet', 'conf'].every(k => $(k).hidden)) document.body.classList.remove('noscroll');
   if (!porAtras && history.state && history.state.ov === id) { ignorarAtras++; history.back(); }
 }
 window.addEventListener('popstate', () => {
   if (ignorarAtras) { ignorarAtras--; return; }
-  const top = ['setup', 'colorSheet', 'ed', 'info', 'hist', 'menu'].find(k => !$(k).hidden);
+  const top = ['setup', 'colorSheet', 'ed', 'conf', 'info', 'hist', 'menu'].find(k => !$(k).hidden);
   if (!top) { if (vZoom) salirZoom(true); return; }
   if (top === 'setup' && !API.conf) { try { history.pushState({ ov: 'setup' }, '', location.href); } catch (e) { /* noop */ } return; } // primera conexión: no se puede salir
   if (top === 'ed') closeEd(true); else cerrar(top, true);
@@ -985,7 +985,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   let recargando = false;
   const aplicar = () => {
     if (recargando) return;
-    const ocupado = busy || editing || $('fMonto').value.trim() || $('txt').value.trim() || !['hist', 'ed', 'menu', 'info', 'colorSheet'].every(k => $(k).hidden);
+    const ocupado = busy || editing || $('fMonto').value.trim() || $('txt').value.trim() || !['hist', 'ed', 'menu', 'info', 'colorSheet', 'conf'].every(k => $(k).hidden) || document.documentElement.classList.contains('locked');
     if (!ocupado) { recargando = true; location.reload(); return; }
     msg('Hay una versión nueva de la app. Se aplicará cuando termines lo que estás haciendo.');
     setTimeout(aplicar, 5000);
@@ -1077,4 +1077,130 @@ document.addEventListener('click', e => {
   if (e.target.closest('nav.tabs') || e.target.closest('#sk')) return;
   salirZoom();
 });
+// ------------------------------------------------------------ configuración: bloqueo con huella o PIN (solo este teléfono)
+const LK = 'mg-bloqueo', USO = 'mg-uso';
+const lkLeer = () => { try { return JSON.parse(localStorage.getItem(LK) || 'null') || { on: false, metodo: 'huella', min: 5 }; } catch (e) { return { on: false, metodo: 'huella', min: 5 }; } };
+const lkGuardar = c => { try { localStorage.setItem(LK, JSON.stringify(c)); } catch (e) { /* noop */ } };
+const marcarUso = () => { try { localStorage.setItem(USO, String(Date.now())); } catch (e) { /* noop */ } };
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const deB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const azar = n => crypto.getRandomValues(new Uint8Array(n));
+let lkOcupado = false, lkHasta = 0, lkFallos = 0, lkPausa = 0;
+async function huellaDisponible() { try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; } }
+async function crearHuella() {
+  const cred = await navigator.credentials.create({ publicKey: {
+    challenge: azar(32), rp: { name: 'Mis Gastos', id: location.hostname },
+    user: { id: azar(16), name: 'Mis Gastos', displayName: 'Mis Gastos' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+  return b64(cred.rawId);
+}
+async function pedirHuella(id) {
+  await navigator.credentials.get({ publicKey: { challenge: azar(32), rpId: location.hostname, allowCredentials: [{ type: 'public-key', id: deB64(id) }], userVerification: 'required', timeout: 60000 } });
+}
+async function hashPin(pin, sal) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: deB64(sal), iterations: 150000, hash: 'SHA-256' }, k, 256));
+}
+// pide la verificación del método actual (para desbloquear o para cambiar la configuración)
+async function verificar(c, pin) {
+  if (c.metodo === 'pin') { if (!pin) throw new Error('falta_pin'); if (await hashPin(pin, c.sal) !== c.hash) throw new Error('pin_mal'); return; }
+  await pedirHuella(c.cred);
+}
+const lkErr = e => e && e.message === 'pin_mal' ? 'PIN incorrecto.' : e && e.message === 'falta_pin' ? 'Escribe tu PIN.' : e && e.name === 'NotAllowedError' ? 'Se canceló o no se reconoció. Intenta otra vez.' : 'No se pudo verificar. Intenta otra vez.';
+
+// --- pantalla de bloqueo
+function bloquear() {
+  const c = lkLeer(); if (!c.on) return;
+  document.documentElement.classList.add('locked'); $('lock').hidden = false;
+  $('lockPin').hidden = c.metodo !== 'pin'; $('lockPinIn').value = ''; $('lockMsg').textContent = ''; $('lockHelp').hidden = true;
+  if (c.metodo === 'pin') setTimeout(() => $('lockPinIn').focus(), 100); else setTimeout(desbloquear, 250);
+}
+async function desbloquear() {
+  const c = lkLeer(); if (lkOcupado) return;
+  if (Date.now() < lkPausa) { $('lockMsg').textContent = `Demasiados intentos. Espera ${Math.ceil((lkPausa - Date.now()) / 1000)} s.`; return; }
+  lkOcupado = true;
+  try {
+    await verificar(c, $('lockPinIn').value.trim());
+    lkFallos = 0; lkHasta = Date.now() + 4000; marcarUso();
+    document.documentElement.classList.remove('locked'); $('lock').hidden = true;
+  } catch (e) {
+    if (e.message === 'pin_mal' && ++lkFallos >= 5) { lkPausa = Date.now() + 30000; lkFallos = 0; }
+    $('lockMsg').textContent = lkErr(e); $('lockPinIn').value = '';
+  } finally { lkOcupado = false; }
+}
+$('lockGo').addEventListener('click', desbloquear);
+$('lockPinIn').addEventListener('keydown', e => { if (e.key === 'Enter') desbloquear(); });
+$('lockPinIn').addEventListener('input', () => { const v = $('lockPinIn').value; if (v.length === 6) desbloquear(); });
+$('lockFor').addEventListener('click', () => { $('lockHelp').hidden = !$('lockHelp').hidden; });
+$('lockReset').addEventListener('click', async () => {
+  if (!confirm('¿Reiniciar Mis Gastos en este teléfono? Se borra lo guardado aquí y tendrás que conectar la app de nuevo.')) return;
+  try { localStorage.clear(); } catch (e) { /* noop */ }
+  try { indexedDB.deleteDatabase('misgastos'); } catch (e) { /* noop */ }
+  try { (await caches.keys()).forEach(k => caches.delete(k)); } catch (e) { /* noop */ }
+  location.reload();
+});
+// al volver a la app (o abrirla) después del tiempo elegido, se bloquea
+document.addEventListener('visibilitychange', () => {
+  const c = lkLeer(); if (!c.on) return;
+  if (document.visibilityState === 'hidden') { if (!document.documentElement.classList.contains('locked')) marcarUso(); return; }
+  if (lkOcupado || Date.now() < lkHasta || document.documentElement.classList.contains('locked')) return;
+  const u = +localStorage.getItem(USO) || 0;
+  if (!c.min || Date.now() - u >= c.min * 60000) bloquear();
+});
+setInterval(() => { if (document.visibilityState === 'visible' && !document.documentElement.classList.contains('locked')) marcarUso(); }, 20000);
+if (document.documentElement.classList.contains('locked')) bloquear(); else marcarUso();
+
+// --- pantalla de Configuración
+function pintarConf() {
+  const c = lkLeer();
+  [...$('lkOn').children].forEach(b => b.setAttribute('aria-checked', String((b.dataset.v === '1') === !!c.on)));
+  [...$('lkMet').children].forEach(b => b.setAttribute('aria-checked', String(c.on && b.dataset.v === c.metodo)));
+  $('lkOpts').hidden = !c.on && $('lkPinNew').hidden; $('lkMin').value = String(c.min);
+}
+$('goConf').addEventListener('click', () => {
+  $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false');
+  $('lkPinNew').hidden = true; $('lkMsg').textContent = ''; pintarConf();
+  $('conf').hidden = false; $('conf').scrollTop = 0;
+  try { history.replaceState({ ov: 'conf' }, '', location.href); } catch (e) { /* noop */ }
+});
+$('closeConf').addEventListener('click', () => cerrar('conf'));
+const lkMsg = (t, ok) => { $('lkMsg').textContent = t; $('lkMsg').style.color = ok ? 'var(--pos)' : ''; };
+// para quitar o cambiar el bloqueo hay que verificar primero el método actual
+async function confirmarActual() {
+  const c = lkLeer(); if (!c.on) return true;
+  const pin = c.metodo === 'pin' ? prompt('Escribe tu PIN actual de Mis Gastos') : null;
+  if (c.metodo === 'pin' && pin === null) return false;
+  try { lkHasta = Date.now() + 60000; await verificar(c, pin); return true; } catch (e) { lkMsg(lkErr(e)); return false; } finally { lkHasta = Date.now() + 4000; }
+}
+async function activarHuella(c) {
+  if (!await huellaDisponible()) { lkMsg('Este teléfono no permite usar la huella aquí. Usa el PIN de Mis Gastos.'); return false; }
+  try { lkHasta = Date.now() + 90000; const id = await crearHuella(); lkGuardar({ on: true, metodo: 'huella', min: c.min, cred: id }); lkMsg('Listo: Mis Gastos pedirá tu huella en este teléfono.', true); return true; }
+  catch (e) { lkMsg(e && e.name === 'NotAllowedError' ? 'Se canceló. El bloqueo no se activó.' : 'No se pudo activar la huella en este teléfono.'); return false; }
+  finally { lkHasta = Date.now() + 4000; }
+}
+$('lkOn').addEventListener('click', async e => {
+  const b = e.target.closest('[data-v]'); if (!b) return; const c = lkLeer(), si = b.dataset.v === '1';
+  if (si === !!c.on) return;
+  if (!si) { if (await confirmarActual()) { lkGuardar({ on: false, metodo: c.metodo, min: c.min }); $('lkPinNew').hidden = true; lkMsg('Bloqueo desactivado en este teléfono.', true); } pintarConf(); return; }
+  $('lkOpts').hidden = false; lkMsg('Elige el método de bloqueo.', true);
+  [...$('lkOn').children].forEach(x => x.setAttribute('aria-checked', String(x === b)));
+});
+$('lkMet').addEventListener('click', async e => {
+  const b = e.target.closest('[data-v]'); if (!b) return; const c = lkLeer(), m = b.dataset.v;
+  if (c.on && c.metodo === m) return;
+  if (c.on && !await confirmarActual()) return;
+  [...$('lkMet').children].forEach(x => x.setAttribute('aria-checked', String(x === b)));
+  if (m === 'huella') { $('lkPinNew').hidden = true; await activarHuella(c); pintarConf(); }
+  else { $('lkPinNew').hidden = false; $('lkPin1').value = ''; $('lkPin2').value = ''; $('lkPin1').focus(); lkMsg(''); }
+});
+$('lkPinSave').addEventListener('click', async () => {
+  const a = $('lkPin1').value.trim(), b2 = $('lkPin2').value.trim(), c = lkLeer();
+  if (!/^\d{4,6}$/.test(a)) { lkMsg('El PIN debe tener de 4 a 6 números.'); return; }
+  if (a !== b2) { lkMsg('Los dos PIN no coinciden.'); return; }
+  const sal = b64(azar(16)); lkGuardar({ on: true, metodo: 'pin', min: c.min, sal, hash: await hashPin(a, sal) });
+  $('lkPinNew').hidden = true; lkMsg('Listo: Mis Gastos pedirá tu PIN en este teléfono.', true); pintarConf();
+});
+$('lkMin').addEventListener('change', () => { const c = lkLeer(); c.min = +$('lkMin').value; lkGuardar(c); lkMsg(c.on ? 'Tiempo guardado.' : 'Tiempo guardado; se usará al activar el bloqueo.', true); });
+
 })();

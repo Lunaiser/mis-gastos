@@ -283,3 +283,21 @@ body[data-mode=i] #k4{display:none}body[data-mode=g] .kp{grid-template-columns:r
 .vtab td button.cn{all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 #sk.cmp.zm text{font-size:14px}#sk.cmp.zm text.v{font-size:12.5px}
 .hf[hidden],.wchips[hidden],.wnav[hidden]{display:none!important}
+
+html.locked body>:not(#lock){visibility:hidden}
+#lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}#lock[hidden]{display:none}
+html.locked #lock{display:flex!important}
+.lockb{width:100%;max-width:340px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
+.lockb img{border-radius:22px}.lockb h2{margin:4px 0 6px;font-size:24px}
+.lockb #lockGo{width:100%;min-height:52px}.lockb #lockPin,.lockb #lockPin input{width:100%}
+.lockb #lockPin input{text-align:center;font-size:24px;letter-spacing:.4em;height:56px}
+.lockfor{border:0!important;background:transparent;color:var(--mut);text-decoration:underline}
+.ch3{font-size:20px;margin:6px 0 2px}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.seg button{border:0;border-radius:0;min-height:40px;min-width:56px;padding:0 14px}
+.seg button[aria-checked=true]{background:var(--acc);color:#fff}
+.opts{display:grid;gap:8px}
+.opts button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;min-height:0}
+.opts button span{font-size:13px;color:var(--mut);font-weight:400}
+.opts button[aria-checked=true]{border-color:var(--acc);background:var(--soft)}
+#lkMin{width:100%}#lkPinNew label{display:block;margin-top:10px}#lkPinNew input{width:100%}
