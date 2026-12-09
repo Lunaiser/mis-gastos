@@ -266,3 +266,8 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .card[data-card^="rec-"]{cursor:pointer}.card[data-card^="rec-"] .xtra{display:none}
 .card[data-card^="rec-"].open{background:var(--soft);margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:10px;border-bottom-color:transparent}
 .card[data-card^="rec-"].open .xtra{display:contents}
+
+.hp .p{background:repeating-linear-gradient(135deg,var(--acc) 0 5px,transparent 5px 10px);background-color:color-mix(in srgb,var(--acc) 22%,var(--line))}
+.hp .dp{position:absolute;top:0;bottom:0;width:0;background:repeating-linear-gradient(135deg,#d4141e 0 5px,transparent 5px 10px);background-color:color-mix(in srgb,#d4141e 25%,var(--line));transition:width .6s ease,right .6s ease}
+.hpleg{font-size:13px;color:var(--mut);margin:-4px 0 10px}.hpleg i{display:inline-block;width:12px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:5px;background:repeating-linear-gradient(135deg,var(--acc) 0 3px,transparent 3px 6px)}
+body[data-mode=i] #k4{display:none}body[data-mode=g] .kp{grid-template-columns:repeat(3,minmax(0,1fr))!important}

@@ -204,12 +204,24 @@ function render() {
 }
 // Barra tipo "vida": verde = saldo, anaranjado = salidas, rojo encima = lo que se gastó de más
 function vida(ing, sal) {
-  let s = 0, g = 0, d = 0;
-  if (ing > 0) { g = Math.min(sal, ing) / ing * 100; s = 100 - g; d = sal > ing ? Math.min(100, (sal - ing) / ing * 100) : 0; }
-  else if (sal > 0) d = 100;
-  $('hpS').style.width = s + '%'; $('hpG').style.width = g + '%'; $('hpD').style.width = d + '%';
-  const mb = $('miniBar').querySelectorAll('i'); mb[0].style.width = s + '%'; mb[1].style.width = g + '%'; mb[2].style.width = d + '%';
-  $('hpBar').setAttribute('aria-label', `Saldo ${s.toFixed(0)}%, salidas ${g.toFixed(0)}%${d ? `, gastado de más ${d.toFixed(0)}%` : ''}`);
+  // recurrentes del mes elegido que todavía no se marcan como pagados (lo que viene)
+  const por = loaded ? recs.filter(x => recActive(x) && !recDone(x)).reduce((t, x) => t + x.monto, 0) : 0;
+  let s = 0, p = 0, g = 0, d = 0, dp = 0;
+  if (ing > 0) {
+    g = Math.min(sal, ing) / ing * 100;
+    p = Math.min(por, Math.max(0, ing - sal)) / ing * 100;
+    s = Math.max(0, 100 - g - p);
+    d = sal > ing ? Math.min(100, (sal - ing) / ing * 100) : 0;
+    dp = Math.min(100 - d, Math.max(0, sal + por - ing) / ing * 100 - d);
+  } else if (sal + por > 0) { d = sal > 0 ? 100 : 0; dp = sal > 0 ? 0 : 100; }
+  document.querySelectorAll('#hpBar, #miniBar .hp').forEach(b => {
+    const w = (c, v) => { b.querySelector('.' + c).style.width = v + '%'; };
+    w('s', s); w('p', p); w('g', g); w('d', d); w('dp', dp); b.querySelector('.dp').style.right = d + '%';
+  });
+  $('kPor').textContent = fmtQ(por);
+  const leg = $('hpLeg'); leg.hidden = !(por > 0);
+  if (por > 0) leg.innerHTML = `<i></i>Recurrentes por cobrar: ${esc(fmtQ(por))}${sal + por > ing ? ` · <span style="color:#ff6b5c">quedarías en <span style="white-space:nowrap">${esc(fmtQ(ing - sal - por))}</span></span>` : ` · te quedarían <span style="white-space:nowrap">${esc(fmtQ(ing - sal - por))}</span>`}`;
+  $('hpBar').setAttribute('aria-label', `Saldo ${s.toFixed(0)}%, por cobrar ${p.toFixed(0)}%, salidas ${g.toFixed(0)}%${d ? `, gastado de más ${d.toFixed(0)}%` : ''}`);
 }
 
 // ------------------------------------------------------------ ingresos fijos
