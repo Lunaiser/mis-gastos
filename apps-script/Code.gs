@@ -252,24 +252,26 @@ function formatoFijo(sh, fila) {
   sh.getRange(fila, 3, 1, 2).setNumberFormat('dd/mm/yyyy');
 }
 
-// --- gastos recurrentes (A:L, L = id)
+// --- gastos recurrentes (A:M, L = id, M = cada cuántos meses: 1 mensual, 3, 6, 12 anual)
 
 function filaRec(d, id) {
   return [texto(d.nombre), texto(d.cat), texto(d.sub), numero(d.monto), d.dia ? Number(d.dia) : '', texto(d.met),
-    mesInicio(d.desde), d.hasta ? mesFin(d.hasta) : '', texto(d.notas), F_REC_DES, F_REC_HAS, id];
+    mesInicio(d.desde), d.hasta ? mesFin(d.hasta) : '', texto(d.notas), F_REC_DES, F_REC_HAS, id, cadaMeses(d.cada)];
+}
+function cadaMeses(v) { const n = parseInt(v, 10); return [1, 2, 3, 4, 6, 12].indexOf(n) >= 0 ? n : 1;
 }
 function recAgregar(d) {
   const sh = hoja(HOJA.recur);
   if (!d || !d.id) throw new Error('falta_id');
   if (idsDe(sh, 12)[d.id]) return { id: d.id, repetido: true };
   const fila = ultimaFila(sh, 1) + 1;
-  sh.getRange(fila, 1, 1, 12).setValues([filaRec(d, d.id)]);
+  sh.getRange(fila, 1, 1, 13).setValues([filaRec(d, d.id)]);
   formatoRec(sh, fila);
   return { id: d.id };
 }
 function recEditar(id, d) {
   const sh = hoja(HOJA.recur), fila = filaPorId(sh, 12, id);
-  sh.getRange(fila, 1, 1, 12).setValues([filaRec(d || {}, id)]);
+  sh.getRange(fila, 1, 1, 13).setValues([filaRec(d || {}, id)]);
   formatoRec(sh, fila);
   return { id: id };
 }
@@ -421,11 +423,11 @@ function leerTodo() {
   }) : [];
 
   const rc = hoja(HOJA.recur), nR = ultimaFila(rc, 1) - FILA0 + 1;
-  const recurrentes = nR > 0 ? rc.getRange(FILA0, 1, nR, 12).getValues().filter(function (r) { return r[0] && esFecha(r[6]) && r[11]; }).map(function (r) {
+  const recurrentes = nR > 0 ? rc.getRange(FILA0, 1, nR, Math.min(13, rc.getMaxColumns())).getValues().filter(function (r) { return r[0] && esFecha(r[6]) && r[11]; }).map(function (r) {
     const dia = parseInt(r[4], 10);
     return { id: String(r[11]), nombre: String(r[0]), cat: String(r[1]), sub: String(r[2]), monto: Number(r[3]) || 0,
       dia: dia >= 1 && dia <= 31 ? dia : null, met: String(r[5]), desde: aaaamm(r[6]),
-      hasta: esFecha(r[7]) ? aaaamm(r[7]) : null, notas: String(r[8]) };
+      hasta: esFecha(r[7]) ? aaaamm(r[7]) : null, notas: String(r[8]), cada: cadaMeses(r[12]) };
   }) : [];
 
   return { hora: new Date().toISOString(), categorias: categorias, metodos: metodos, registro: registro, fijos: fijos, recurrentes: recurrentes };

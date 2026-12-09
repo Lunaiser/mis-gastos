@@ -284,15 +284,21 @@ const recKey = x => 'Recurrente: ' + x.nombre;
 const recRows = x => rows.filter(r => r.f.y === SY && r.f.m === SM && String(r.not || '').trim() === recKey(x));
 const recDone = x => recRows(x).length > 0;
 const recDay = x => x.dia ? Math.min(x.dia, DIM) : 1;
-const recActive = x => x.desde <= SYM && (!x.hasta || x.hasta >= SYM);
+const ymN = ym => Math.floor(ym / 100) * 12 + ym % 100 - 1; // mes como número corrido
+const cadaDe = x => x.cada || 1;
+const FREC = { 1: 'Mensual', 2: 'Bimestral', 3: 'Trimestral', 4: 'Cuatrimestral', 6: 'Semestral', 12: 'Anual' };
+// activo y le toca cobro en el mes elegido (mensual: todos; anual: cada 12 meses desde "Desde")
+const recActive = x => x.desde <= SYM && (!x.hasta || x.hasta >= SYM) && (ymN(SYM) - ymN(x.desde)) % cadaDe(x) === 0;
+function proxCobro(x) { let n = ymN(Math.max(x.desde, SYM)); const k = cadaDe(x), b = ymN(x.desde); n += (k - (n - b) % k) % k; const ym = Math.floor(n / 12) * 100 + n % 12 + 1; return x.hasta && ym > x.hasta ? null : ym; }
 function recState(x) { if (!recActive(x)) return ''; if (recDone(x)) return 'pagado'; if (SYM < CYM) return 'nopag'; if (SYM > CYM) return 'prox'; if (!x.dia) return 'sinf'; const td = new Date().getDate(), d = recDay(x); return d === td ? 'hoy' : d < td ? 'nopag' : 'prox'; }
 const canPay = x => ['hoy', 'nopag', 'sinf'].includes(recState(x));
 function recCard(x, hist) {
-  const info = [x.dia ? `Día ${x.dia}` : 'Sin día fijo', x.cat, x.sub, x.met].filter(Boolean).map(esc).join(' · ');
+  const info = [cadaDe(x) > 1 ? `${FREC[cadaDe(x)]} · ${MESES[x.desde % 100 - 1]}` + (cadaDe(x) < 12 ? ' y cada ' + cadaDe(x) + ' meses' : '') : 'Mensual', x.dia ? `Día ${x.dia}` : 'Sin día fijo', x.cat, x.sub, x.met].filter(Boolean).map(esc).join(' · ');
   const per = x.desde > SYM ? `Empieza en ${ymLbl(x.desde)}` : x.hasta ? `Hasta ${ymLbl(x.hasta)}` : '';
   const id = esc(x.id);
   let st = '';
-  if (!hist) { const s = recState(x); st = { pagado: '<span class="ok">✓ Pagado este mes</span>', hoy: '<span class="due">Se cobra hoy</span>', nopag: `<span class="due">No pagado · venció el día ${recDay(x)}</span>`, prox: `<span class="hint" style="margin:0">Próximo · día ${recDay(x)}</span>`, sinf: '<span class="hint" style="margin:0">Pendiente este mes (sin día fijo)</span>' }[s] || ''; }
+  if (!hist && x.desde <= SYM && !recActive(x)) { const pc = proxCobro(x); st = pc ? `<span class="hint" style="margin:0">No toca este mes · próximo cobro en ${esc(ymLbl(pc))}</span>` : ''; }
+  else if (!hist) { const s = recState(x); st = { pagado: '<span class="ok">✓ Pagado este mes</span>', hoy: '<span class="due">Se cobra hoy</span>', nopag: `<span class="due">No pagado · venció el día ${recDay(x)}</span>`, prox: `<span class="hint" style="margin:0">Próximo · día ${recDay(x)}</span>`, sinf: '<span class="hint" style="margin:0">Pendiente este mes (sin día fijo)</span>' }[s] || ''; }
   const btns = hist ? `<button class="sm" data-ra="edit" data-id="${id}">Editar</button><button class="sm" data-ra="rm" data-id="${id}">Eliminar</button>`
     : `${canPay(x) ? `<button class="sm pri" data-ra="reg" data-id="${id}">Marcar como pagado</button>` : ''}${recActive(x) && recDone(x) ? `<button class="sm" data-ra="unreg" data-id="${id}">Marcar pendiente</button>` : ''}<button class="sm" data-ra="edit" data-id="${id}">Editar</button><button class="sm" data-ra="end" data-id="${id}">Terminar</button><button class="sm" data-ra="rm" data-id="${id}">Eliminar</button>`;
   return `<div class="card" data-card="rec-${id}"><div class="h"><div><b>${esc(x.nombre)}</b><div class="d">${info}${per ? ' · ' + esc(per) : ''}</div>${st ? '<div>' + st + '</div>' : ''}</div><div class="amt">${esc(fmtQ(x.monto))}</div></div><div class="row acts">${btns}</div><div class="slot"></div></div>`;
@@ -317,16 +323,18 @@ const optHtml = (list, cur, blank) => (blank ? '<option value="">—</option>' :
 function recForm(x) {
   x = x || {}; const cs = catsFor('g'), cat = cs.includes(x.cat) ? x.cat : (cs.includes('Servicios') ? 'Servicios' : cs[0]);
   return `<div class="grid"><label class="full"><span>Nombre</span><input data-k="nombre" value="${esc(x.nombre || '')}" placeholder="Ej.: Netflix, renta, plan del teléfono"></label>
-  <label><span>Monto mensual (Q)</span><input data-k="monto" inputmode="decimal" value="${x.monto || ''}"></label>
+  <label><span>Monto por cobro (Q)</span><input data-k="monto" inputmode="decimal" value="${x.monto || ''}"></label>
+  <label><span>Se cobra</span><select data-k="cada">${[1, 3, 6, 12].map(k => `<option value="${k}"${cadaDe(x) === k ? ' selected' : ''}>${FREC[k]}</option>`).join('')}</select></label>
   <div class="full dpick"><span class="dl">Día de cobro</span><input type="hidden" data-k="dia" value="${x.dia || ''}">
     <div class="dgrid">${Array.from({ length: 31 }, (_, i) => `<button type="button" data-day="${i + 1}" aria-pressed="${x.dia === i + 1}">${i + 1}</button>`).join('')}<button type="button" class="nd" data-day="" aria-pressed="${!x.dia}">Sin día fijo</button></div>
     <p class="hint" style="margin-top:6px">Sin día fijo: se descuenta en el mes, pero sin un día específico.</p></div>
   <label><span>Categoría</span><select data-k="cat">${optHtml(cs, cat)}</select></label>
   <label><span>Subcategoría</span><select data-k="sub">${optHtml(cfg.subs[cat] || [], x.sub, true)}</select></label>
   <label><span>Método de pago</span><select data-k="met">${optHtml(cfg.pagos, x.met, true)}</select></label>
-  <label><span>Desde (mes)</span><input type="month" data-k="desde" value="${ymStr(x.desde || CYM)}"></label>
+  <label><span>Desde (mes del primer cobro)</span><input type="month" data-k="desde" value="${ymStr(x.desde || CYM)}"></label>
   <label><span>Hasta (opcional)</span><input type="month" data-k="hasta" value="${x.hasta ? ymStr(x.hasta) : ''}"></label>
-  <label><span>Notas</span><input data-k="notas" value="${esc(x.notas || '')}"></label></div>`;
+  <label><span>Notas</span><input data-k="notas" value="${esc(x.notas || '')}"></label></div>
+  <p class="hint" style="margin-top:6px">Si no es mensual, se cobra en el mes de "Desde" y luego cada vez que le toque (por ejemplo, anual: el mismo mes cada año).</p>`;
 }
 document.addEventListener('change', e => {
   const s = e.target.closest('.panel select[data-k="cat"]'); if (!s) return;
@@ -349,7 +357,7 @@ async function doRec(box) {
   const g = k => { const el = box.querySelector(`[data-k="${k}"]`); return el ? el.value.trim() : ''; };
   try {
     if (act === 'add' || act === 'edit') {
-      const o = { nombre: g('nombre'), monto: num(g('monto')), dia: parseInt(g('dia'), 10), cat: g('cat'), sub: g('sub'), met: g('met'), desde: pYM(g('desde')), hasta: g('hasta') ? pYM(g('hasta')) : null, notas: g('notas') };
+      const o = { nombre: g('nombre'), monto: num(g('monto')), cada: parseInt(g('cada'), 10) || 1, dia: parseInt(g('dia'), 10), cat: g('cat'), sub: g('sub'), met: g('met'), desde: pYM(g('desde')), hasta: g('hasta') ? pYM(g('hasta')) : null, notas: g('notas') };
       if (!o.nombre) return rmsg('Escribe un nombre.', true);
       if (!(o.monto > 0)) return rmsg('Escribe un monto mayor que cero.', true);
       if (isNaN(o.dia)) o.dia = null;
