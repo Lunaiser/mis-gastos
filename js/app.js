@@ -688,7 +688,14 @@ function irMes(ym) {
 $('vPrev').addEventListener('click', () => irMes(vYM % 100 === 1 ? (Math.floor(vYM / 100) - 1) * 100 + 12 : vYM - 1));
 $('vNext').addEventListener('click', () => irMes(nextYM(vYM)));
 // al bajar, el saldo se minimiza a una barra delgada fija arriba
-if (window.IntersectionObserver) new IntersectionObserver(([e]) => { document.body.classList.toggle('mini', !e.isIntersecting && e.boundingClientRect.top < 0); }, { rootMargin: `-${Math.round($('ring').getBoundingClientRect().height + 80)}px 0px 0px 0px` }).observe($('hpBar'));
+(() => {
+  let pend = false;
+  const revisar = () => { pend = false; const navB = document.querySelector('nav.tabs').getBoundingClientRect().bottom, b = $('hpBar').getBoundingClientRect();
+    document.body.classList.toggle('mini', mode !== 'v' && b.height > 0 && b.top < navB); };
+  const pedir = () => { if (!pend) { pend = true; requestAnimationFrame(revisar); } };
+  window.addEventListener('scroll', pedir, { passive: true }); window.addEventListener('resize', pedir); document.addEventListener('touchmove', pedir, { passive: true });
+  setInterval(revisar, 700);
+})();
 if (window.ResizeObserver) { let vW = 0; new ResizeObserver(() => { const w = $('visSec').clientWidth; if (mode === 'v' && Math.abs(w - vW) > 8) { vW = w; drawVis(); } }).observe($('visSec')); }
 
 // ------------------------------------------------------------ formulario de movimiento
